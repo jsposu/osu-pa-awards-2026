@@ -12,7 +12,8 @@ export const SECTIONS = [
     id: 'skillsets', name: 'Skillsets', sub: 'Habilidades mecánicas y de lectura.',
     groups: [
       { name: 'Aim', cats: [
-        c('Aim', 'Control y precisión del cursor: saltos, flow y spacing.'),
+        c('Jump Aim', 'Saltos amplios y patrones convencionales.'),
+        c('Flow Aim', 'Seguimiento fluido de streams y bursts.'),
       ]},
       { name: 'Tapping', cats: [
         c('Raw Speed', 'Velocidad máxima de tapping en streams.'),

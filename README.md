@@ -6,7 +6,7 @@ Votación por skillset para el top 50 de osu!standard Panamá. Cada jugador entr
 
 | Ruta | Qué es |
 |---|---|
-| `/` | Votación (28 categorías en 6 secciones; Honorarios es opcional) |
+| `/` | Votación (29 categorías en 6 secciones; Honorarios es opcional) |
 | `/admin.html` | Panel de Osakari: resultados en vivo, votantes, abrir/cerrar votación, CSV/JSON |
 | `/presentacion.html` | Presentación de ganadores (solo Osakari) |
 | `/presentacion.html?demo=1` | La misma presentación con votos de ejemplo, para ensayar |
