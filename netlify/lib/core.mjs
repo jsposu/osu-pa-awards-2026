@@ -57,6 +57,14 @@ const PLAYER_BY_ID = new Map(PLAYERS.map(p => [p.id, p]));
 const PLAYER_BY_NAME = new Map(PLAYERS.map(p => [p.name.toLowerCase(), p]));
 const CAT_IDS = new Set(ALL_CATS.map(c => c.id));
 const CLIP_CATS = new Set(ALL_CATS.filter(c => c.clips).map(c => c.id));
+const NOTE_CATS = new Set(ALL_CATS.filter(c => c.notes).map(c => c.id));
+
+// Comentario corto: sin caracteres de control ni < >, máx. 200.
+export function cleanNote(v) {
+  if (typeof v !== 'string') return null;
+  const s = v.replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+  return s || null;
+}
 
 // Link de clip: solo https, sin espacios ni caracteres raros, máx. 300.
 export function cleanClip(v) {
@@ -86,6 +94,7 @@ export function cleanBallot(input) {
       }
       if (!entry) continue;
       if (CLIP_CATS.has(catId)) { const clip = cleanClip(p.clip); if (clip) entry.clip = clip; }
+      if (NOTE_CATS.has(catId)) { const note = cleanNote(p.note); if (note) entry.note = note; }
       const key = entry.id ? `u${entry.id}` : `n:${entry.name.toLowerCase()}`;
       if (seen.has(key)) continue;
       seen.add(key);

@@ -63,7 +63,7 @@ export const SECTIONS = [
     groups: [
       { name: 'Honorarios', cats: [
         c('Jugador Revelación', 'Nadie lo tenía en el radar y este año explotó.'),
-        { ...c('Mejor Momento del Año', 'El momento (play, torneo o clip) que más se recuerda de 2026. Puedes agregar el link del clip.'), clips: true, linkKind: 'clip', linkLabel: 'Link del clip (YouTube, Twitch, Medal…)' },
+        { ...c('Mejor Momento del Año', 'El momento (play, torneo o clip) que más se recuerda de 2026. Agrega el link del clip o, si no hay, cuenta cuál fue.'), clips: true, notes: true, linkKind: 'clip', linkLabel: 'Link del clip (YouTube, Twitch, Medal…)' },
         c('Orgullo de Panamá', 'Quien mejor puso el nombre de Panamá en alto, en torneos, en el rank global o en la comunidad.'),
       ]},
     ],

@@ -69,7 +69,7 @@ function renderNotice() {
   else if (!state.open) html += `<div class="notice warn"><p><b>La votación está cerrada.</b> Gracias a todos los que votaron. Los resultados se presentan en vivo.</p></div>`;
   else if (!state.me) html += `<div class="notice"><p><b>Entra con tu cuenta de osu!</b> para enviar tus votos. Puedes ir eligiendo antes; tu selección se guarda en este navegador.</p><a class="btn primary" href="/api/auth/login">Entrar con osu!</a></div>`;
   else if (state.onlyPanama && state.me.country !== 'PA') html += `<div class="notice warn"><p><b>Esta votación es solo para cuentas de Panamá.</b> Tu cuenta aparece como ${esc(state.me.country)}.</p></div>`;
-  else if (state.saved && state.saved !== '{}') html += `<div class="notice"><p><b>Ya votaste.</b> Puedes cambiar tus elecciones y volver a enviar hasta que cierre la votación.</p></div>`;
+  else if (state.saved && state.saved !== '{}') html += `<div class="notice"><p><b>✓ Ya votaste.</b> Puedes editar tu voto cuantas veces quieras hasta que cierre la votación: cambia lo que quieras y dale a <b>Guardar cambios</b>.</p><button class="btn primary" type="button" id="edit-vote">✏️ Editar mi voto</button></div>`;
   $('#notice').innerHTML = html;
 }
 
@@ -107,6 +107,7 @@ function catCard(cat) {
           <button type="button" data-rm="${i}" aria-label="Quitar ${esc(p.name)}" title="Quitar">×</button>
         </div>
         ${cat.clips ? `<input class="clip-in" type="url" inputmode="url" data-clip="${i}" value="${esc(p.clip || '')}" placeholder="${esc(cat.linkLabel || 'Link')} · opcional" aria-label="${esc(cat.linkLabel || 'Link')} de ${esc(p.name)}">` : ''}
+        ${cat.notes ? `<input class="clip-in" type="text" maxlength="200" data-note="${i}" value="${esc(p.note || '')}" placeholder="¿Cuál fue el momento? (si no hay clip) · opcional" aria-label="Comentario sobre el momento de ${esc(p.name)}">` : ''}
       </div>`).join('')}
     </div>
     ${full ? '' : `<div class="cat-actions">
@@ -149,7 +150,7 @@ function renderDock() {
   else { st.className = 'status ok'; st.textContent = '✓ Votos enviados'; }
   const btn = $('#submit');
   btn.disabled = !state.apiOk || blocked || picked === 0;
-  btn.textContent = !state.me && state.apiOk ? 'Entrar y enviar' : (state.saved && state.saved !== '{}' ? 'Actualizar votos' : 'Enviar votos');
+  btn.textContent = !state.me && state.apiOk ? 'Entrar y enviar' : (state.saved && state.saved !== '{}' ? 'Guardar cambios' : 'Enviar votos');
 }
 
 function render() { renderAuth(); renderNotice(); renderTabs(); renderBoard(); renderDock(); }
@@ -221,6 +222,12 @@ function addPick(entry) {
 }
 
 // ---------- eventos ----------
+$('#notice').addEventListener('click', e => {
+  if (!e.target.closest('#edit-vote')) return;
+  window.scrollTo({ top: $('#tabs').offsetTop - 4, behavior: 'smooth' });
+  toast('Cambia lo que quieras y al final dale a “Guardar cambios”');
+});
+
 $('#tabs').addEventListener('click', e => {
   const b = e.target.closest('[data-sec]');
   if (!b) return;
@@ -258,6 +265,15 @@ $('#board').addEventListener('click', e => {
 
 // links de clip: se guardan al escribir, sin volver a pintar (para no perder el foco)
 $('#board').addEventListener('input', e => {
+  const note = e.target.closest('[data-note]');
+  if (note) {
+    const p = state.picks[note.closest('[data-cat]').dataset.cat]?.[+note.dataset.note];
+    if (!p) return;
+    const v = note.value.replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    if (v) p.note = v; else delete p.note;
+    saveDraft(); renderDock();
+    return;
+  }
   const inp = e.target.closest('[data-clip]');
   if (!inp) return;
   const p = state.picks[inp.closest('[data-cat]').dataset.cat]?.[+inp.dataset.clip];
@@ -291,7 +307,8 @@ $('#reset').addEventListener('click', () => {
 $('#submit').addEventListener('click', async () => {
   if (!state.me) { saveDraft(); location.href = '/api/auth/login'; return; }
   const btn = $('#submit');
-  btn.disabled = true; btn.textContent = 'Enviando…';
+  const wasSaved = !!state.saved && state.saved !== '{}';
+  btn.disabled = true; btn.textContent = 'Guardando…';
   try {
     const res = await fetch('/api/vote', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ picks: state.picks }) });
     const data = await res.json();
@@ -299,7 +316,7 @@ $('#submit').addEventListener('click', async () => {
     state.picks = structuredClone(data.ballot.picks);
     state.saved = pickJSON();
     saveDraft();
-    toast('¡Votos enviados! Gracias 🇵🇦');
+    toast(wasSaved ? '¡Cambios guardados! 🇵🇦' : '¡Votos enviados! Gracias 🇵🇦');
   } catch (err) {
     toast(err.message);
   }

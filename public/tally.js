@@ -11,10 +11,11 @@ export function tally(ballots) {
       if (!m) continue;
       list.forEach((p, i) => {
         const key = p.id ? `u${p.id}` : `n:${p.name.toLowerCase()}`;
-        const row = m.get(key) || { id: p.id || null, name: p.name, points: 0, votes: 0, firsts: 0, rank: RANK.get(p.id) || null, clips: [] };
+        const row = m.get(key) || { id: p.id || null, name: p.name, points: 0, votes: 0, firsts: 0, rank: RANK.get(p.id) || null, clips: [], notes: [] };
         row.points += POINTS[i] || 0;
         row.votes += 1;
         if (i === 0) row.firsts += 1;
+        if (p.note) row.notes.push(p.note);
         if (p.clip) {
           const c = row.clips.find(x => x.url === p.clip);
           c ? c.count++ : row.clips.push({ url: p.clip, count: 1 });

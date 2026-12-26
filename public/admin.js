@@ -61,6 +61,7 @@ function render() {
               ${r.length ? `<ol>${r.slice(0, 5).map((x, i) => `<li><span style="width:16px;color:var(--muted)">${i + 1}</span>
                 ${x.id ? `<img class="av" src="${avatar(x.id)}" alt="">` : '<span class="av initials">?</span>'}
                 <span class="n">${esc(x.name)}</span><span class="pts">${x.points} pts · ${x.firsts}×1º</span></li>
+                ${(x.notes || []).slice(0, 5).map(n => `<li style="padding-left:24px;font-size:12px;color:var(--muted)">💬 ${esc(n)}</li>`).join('')}
                 ${(x.clips || []).map(cl => `<li style="padding-left:24px;font-size:12px"><a href="${esc(safeUrl(cl.url))}" target="_blank" rel="noopener noreferrer" style="color:var(--pink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🔗 ${esc(cl.url)}</a>${cl.count > 1 ? ` <span class="pts">×${cl.count}</span>` : ''}</li>`).join('')}`).join('')}</ol>`
                 : '<div class="empty">Sin votos todavía</div>'}
             </div>`;
@@ -77,7 +78,7 @@ function render() {
           <td>${esc(b.voter.country || '')}</td>
           <td>${Object.keys(b.picks).length}</td>
           <td>${new Date(b.updatedAt).toLocaleString('es-PA')}</td>
-          <td><details><summary>ver</summary><div style="font-size:12px;color:var(--muted);max-width:420px">${Object.entries(b.picks).map(([k, l]) => `<div><b style="color:var(--text)">${esc(ALL_CATS.find(c => c.id === k)?.name || k)}:</b> ${l.map(p => esc(p.name) + (p.clip ? ` <a href="${esc(safeUrl(p.clip))}" target="_blank" rel="noopener noreferrer" style="color:var(--pink)">🔗</a>` : '')).join(', ')}</div>`).join('')}</div></details></td>
+          <td><details><summary>ver</summary><div style="font-size:12px;color:var(--muted);max-width:420px">${Object.entries(b.picks).map(([k, l]) => `<div><b style="color:var(--text)">${esc(ALL_CATS.find(c => c.id === k)?.name || k)}:</b> ${l.map(p => esc(p.name) + (p.clip ? ` <a href="${esc(safeUrl(p.clip))}" target="_blank" rel="noopener noreferrer" style="color:var(--pink)">🔗</a>` : '') + (p.note ? ` <i>“${esc(p.note)}”</i>` : '')).join(', ')}</div>`).join('')}</div></details></td>
           <td><button class="btn danger" data-del="${b.voter.id}" data-name="${esc(b.voter.username)}" title="Borra todo su voto para que vuelva a votar desde cero">Resetear voto</button></td>
         </tr>`).join('') || '<tr><td colspan="6" style="color:var(--muted)">Nadie ha votado todavía.</td></tr>'}</tbody>
       </table></div>
@@ -118,12 +119,12 @@ function download(name, text, type) {
 
 function downloadCSV() {
   const q = v => `"${String(v).replace(/"/g, '""')}"`;
-  const rows = [['seccion', 'categoria', 'puesto', 'jugador', 'osu_id', 'puntos', 'votos', 'primeras', 'clips'].join(',')];
+  const rows = [['seccion', 'categoria', 'puesto', 'jugador', 'osu_id', 'puntos', 'votos', 'primeras', 'clips', 'comentarios'].join(',')];
   for (const c of ALL_CATS) (data.results[c.id] || []).forEach((r, i) =>
-    rows.push([c.sectionName, c.name, i + 1, r.name, r.id || '', r.points, r.votes, r.firsts, (r.clips || []).map(x => x.url).join(' ')].map(q).join(',')));
-  rows.push('', ['votante', 'osu_id', 'pais', 'categoria', 'opcion', 'jugador', 'clip'].join(','));
+    rows.push([c.sectionName, c.name, i + 1, r.name, r.id || '', r.points, r.votes, r.firsts, (r.clips || []).map(x => x.url).join(' '), (r.notes || []).join(' | ')].map(q).join(',')));
+  rows.push('', ['votante', 'osu_id', 'pais', 'categoria', 'opcion', 'jugador', 'clip', 'comentario'].join(','));
   for (const b of data.ballots) for (const [k, l] of Object.entries(b.picks)) l.forEach((p, i) =>
-    rows.push([b.voter.username, b.voter.id, b.voter.country, ALL_CATS.find(c => c.id === k)?.name || k, i + 1, p.name, p.clip || ''].map(q).join(',')));
+    rows.push([b.voter.username, b.voter.id, b.voter.country, ALL_CATS.find(c => c.id === k)?.name || k, i + 1, p.name, p.clip || '', p.note || ''].map(q).join(',')));
   download('resultados-pa-awards-2026.csv', '\ufeff' + rows.join('\n'), 'text/csv');
 }
 

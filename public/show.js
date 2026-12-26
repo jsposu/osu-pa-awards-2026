@@ -17,7 +17,7 @@ function demoBallots() {
     voter: { id: v, username: `demo${v}` },
     picks: Object.fromEntries(ALL_CATS.filter(() => rnd() > .25).map(c => {
       const set = new Map();
-      while (set.size < 3) { const p = pick(); set.set(p.id, { id: p.id, name: p.name, ...(c.clips ? { clip: c.linkKind === 'map' ? 'https://osu.ppy.sh/beatmapsets/1' : 'https://osu.ppy.sh/rankings/osu/performance?country=PA' } : {}) }); }
+      while (set.size < 3) { const p = pick(); set.set(p.id, { id: p.id, name: p.name, ...(c.notes && rnd() > .5 ? { note: ['El 1000pp en vivo en el stream', 'Ganó la final del torneo en el TB', 'Pasó el mapa imposible a la primera'][Math.floor(rnd() * 3)] } : {}), ...(c.clips && !(c.notes && rnd() > .6) ? { clip: c.linkKind === 'map' ? 'https://osu.ppy.sh/beatmapsets/1' : 'https://osu.ppy.sh/rankings/osu/performance?country=PA' } : {}) }); }
       return [c.id, [...set.values()]];
     })),
   }));
@@ -143,7 +143,8 @@ function buildSlides({ ballots, results }) {
       const top = results[cat.id].slice(0, 3);
       const tie = top[1] && top[0].points === top[1].points && top[0].firsts === top[1].firsts && top[0].votes === top[1].votes;
       const clip = cat.clips ? top[0].clips?.[0]?.url : null;
-      slides.push({ kind: 'cat', label: cat.name, steps: top.length + (clip ? 1 : 0), sec, cat, top, tie, clip });
+      const notes = cat.notes ? (top[0].notes || []).slice(0, 3) : [];
+      slides.push({ kind: 'cat', label: cat.name, steps: top.length + (clip || notes.length ? 1 : 0), sec, cat, top, tie, clip, notes });
     }
     slides.push({ kind: 'summary', label: `Resumen ${sec.name}`, steps: 0, sec, items: cats.map(c => ({ cat: c, w: results[c.id][0] })) });
   });
@@ -211,7 +212,7 @@ const R = {
           </div>`; }).join('')}
       </div>
       <div class="drum" id="drum"></div>
-      ${s.clip ? `<div class="clip-box" id="clip-box"></div>` : ''}</div>`;
+      ${s.clip || s.notes?.length ? `<div class="clip-box" id="clip-box"></div>` : ''}</div>`;
   },
 
   summary: s => `<div class="slide ${s.items.length > 16 ? 'dense' : ''}">
@@ -271,14 +272,18 @@ function applyStep(s, step, animate) {
       box.classList.toggle('on', on);
       if (on && !box.dataset.ready) {
         const isMap = s.cat.linkKind === 'map';
-        const emb = isMap ? null : clipEmbed(s.clip);
-        const cover = isMap ? mapCover(s.clip) : null;
-        const link = `<a href="${esc(s.clip)}" target="_blank" rel="noopener noreferrer">${isMap ? 'Abrir mapa' : 'Abrir clip'} ↗</a>`;
-        box.innerHTML = `<div class="clip-inner"><div class="clip-title">${isMap ? '🗺️ El mapa de' : '🎬 El momento de'} ${esc(s.top[0].name)}</div>
-          ${emb ? `<div class="clip-frame"><iframe src="${esc(emb)}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe></div>`
+        let media = '', link = '';
+        if (s.clip) {
+          const emb = isMap ? null : clipEmbed(s.clip);
+          const cover = isMap ? mapCover(s.clip) : null;
+          link = `<a href="${esc(s.clip)}" target="_blank" rel="noopener noreferrer">${isMap ? 'Abrir mapa' : 'Abrir clip'} ↗</a>`;
+          media = emb ? `<div class="clip-frame"><iframe src="${esc(emb)}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe></div>`
             : cover ? `<div class="clip-frame map"><img src="${esc(cover)}" alt="" onerror="this.parentNode.outerHTML='<p class=clip-url>${esc(s.clip).replace(/'/g, '&#39;')}</p>'"></div>`
-            : `<p class="clip-url">${esc(s.clip)}</p>`}
-          ${link}</div>`;
+            : `<p class="clip-url">${esc(s.clip)}</p>`;
+        }
+        const notes = s.notes?.length ? `<div class="notes ${s.clip ? 'small' : ''}">${s.notes.map(n => `<blockquote>“${esc(n)}”</blockquote>`).join('')}</div>` : '';
+        const title = isMap ? '🗺️ El mapa de' : s.clip ? '🎬 El momento de' : '💬 El momento de';
+        box.innerHTML = `<div class="clip-inner"><div class="clip-title">${title} ${esc(s.top[0].name)}</div>${media}${notes}${link}</div>`;
         box.dataset.ready = '1';
       }
       if (!on) { box.innerHTML = ''; delete box.dataset.ready; }
