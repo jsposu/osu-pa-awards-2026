@@ -20,7 +20,7 @@ for (const f of await fs.readdir(path.join(root, 'netlify/functions'))) {
   const mod = await import(path.join(root, 'netlify/functions', f));
   routes[mod.config.path] = mod.default;
 }
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png' };
 
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://127.0.0.1:8888');

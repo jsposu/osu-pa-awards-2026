@@ -161,7 +161,7 @@ function buildSlides({ ballots, results }) {
 // ---------- render por tipo ----------
 const R = {
   intro: s => `<div class="slide">
-    <div class="big-circle rise">osu!</div>
+    <img class="big-logo rise" src="/logo.png" alt="" draggable="false">
     <div class="eyebrow rise" style="animation-delay:.15s">${flag}&nbsp; osu! Panamá presenta</div>
     <div class="title rise" style="animation-delay:.3s">Awards <em>2026</em></div>
     <p class="sub rise" style="animation-delay:.45s">Los mejores jugadores de Panamá, votados por la comunidad.</p>
@@ -240,7 +240,7 @@ const R = {
     </div></div>`,
 
   outro: s => `<div class="slide">
-    <div class="big-circle rise">${flag}</div>
+    <img class="big-logo rise" src="/logo.png" alt="" draggable="false">
     <div class="title rise" style="animation-delay:.15s">¡Gracias, <em>Panamá!</em></div>
     <p class="sub rise" style="animation-delay:.3s">${s.voters} jugadores votaron en los osu! Panamá Awards 2026. Nos vemos el próximo año.</p></div>`,
 };
@@ -387,7 +387,7 @@ async function init() {
   catch (e) {
     $('#hud').hidden = true;
     stage.innerHTML = `<div class="slide gate">
-      <div class="big-circle">osu!</div>
+      <img class="big-logo" src="/logo.png" alt="" draggable="false">
       <div class="cat-name">Solo para <span style="color:var(--pink)">Osakari</span></div>
       <p class="sub">${e.gate === 'offline'
         ? 'El servidor no responde.'
