@@ -125,6 +125,21 @@ export const SECTIONS = [
     ],
   },
   {
+    id: 'honor', name: 'Honorarios', sub: 'Cómo le fue a cada quien en 2026: el año, la dedicación y los momentos. No la mecánica.',
+    groups: [
+      { name: 'Honorarios', cats: [
+        c('Jugador Revelación', 'Nadie lo tenía en el radar y este año explotó.'),
+        c('Mayor Salto en el Ranking', 'Quien más subió en el ranking de Panamá durante 2026.'),
+        c('Grinder del Año', 'Quien más horas y playcount le metió al año.'),
+        c('Jugador Más Dedicado', 'Siempre jugando, siempre aprendiendo, todo el año.'),
+        c('Mejor Racha del Año', 'La mejor racha de plays o pp en algún momento del año.'),
+        c('Mejor Momento del Año', 'El momento (play, torneo o clip) que más se recuerda de 2026.'),
+        c('Orgullo de Panamá', 'Quien mejor puso el nombre de Panamá en alto, en torneos, en el rank global o en la comunidad.'),
+        c('Never Give Up', 'El año estuvo difícil y aun así nunca se rindió.'),
+      ]},
+    ],
+  },
+  {
     id: 'community', name: 'Community', sub: 'Reconocimiento a quienes hacen crecer osu! Panamá.',
     groups: [
       { name: 'Community', cats: [
@@ -155,6 +170,10 @@ export const SECTIONS = [
         c('Retry Addict', 'Quien más veces reintenta un mapa.'),
         c('The Deranker', 'Quien más evita subir de rango.'),
         c('Settings Engineer', 'Quien más cambia su configuración.'),
+        c('El Más Larper', 'Habla como top 1 global, juega como… bueno.'),
+        c('Experto en Excusas', 'La tableta, el lag, el ping, el sueño: siempre hay una razón.'),
+        c('Main Character', 'Todo el Discord gira alrededor de él.'),
+        c('Clip Farmer', 'Vive subiendo clips y pidiendo que los vean.'),
       ]},
     ],
   },

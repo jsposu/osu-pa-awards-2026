@@ -6,7 +6,7 @@ Votación por skillset para el top 50 de osu!standard Panamá. Cada jugador entr
 
 | Ruta | Qué es |
 |---|---|
-| `/` | Votación (90 categorías en 6 secciones) |
+| `/` | Votación (102 categorías en 7 secciones) |
 | `/admin.html` | Panel de Osakari: resultados en vivo, votantes, abrir/cerrar votación, CSV/JSON |
 | `/presentacion.html` | Presentación de ganadores (solo Osakari) |
 | `/presentacion.html?demo=1` | La misma presentación con votos de ejemplo, para ensayar |
@@ -38,5 +38,5 @@ Abre http://127.0.0.1:8888. Para simular el login sin osu!: `http://127.0.0.1:88
 
 ## Datos
 
-- Categorías: las mismas de los osu! CR Awards 2026, en `public/awards.js`.
+- Categorías: las de los osu! CR Awards 2026, más la sección **Honorarios** (rendimiento del año) y 4 premios extra en *For Fun*, en `public/awards.js`.
 - Jugadores: top 50 osu!standard Panamá al 26 de diciembre de 2026, en `public/awards.js`. Los votantes también pueden escribir el nombre de alguien fuera del top 50.

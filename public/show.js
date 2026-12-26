@@ -146,7 +146,7 @@ const R = {
     <div class="eyebrow rise" style="animation-delay:.15s">${flag}&nbsp; osu! Panamá presenta</div>
     <div class="title rise" style="animation-delay:.3s">Awards <em>2026</em></div>
     <p class="sub rise" style="animation-delay:.45s">Los mejores jugadores de Panamá, votados por la comunidad.</p>
-    <div class="chips rise" style="animation-delay:.6s"><span class="chip"><b>${s.voters}</b> votantes</span><span class="chip"><b>${s.cats}</b> categorías</span><span class="chip"><b>6</b> secciones</span></div>
+    <div class="chips rise" style="animation-delay:.6s"><span class="chip"><b>${s.voters}</b> votantes</span><span class="chip"><b>${s.cats}</b> categorías</span><span class="chip"><b>${SECTIONS.length}</b> secciones</span></div>
     <div class="hint">Presiona → o Espacio para empezar</div></div>`,
 
   section: s => `<div class="slide section-slide">
