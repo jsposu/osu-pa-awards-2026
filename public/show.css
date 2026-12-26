@@ -20,7 +20,7 @@ button, a { font: inherit; color: inherit; }
 @keyframes approach { from { transform: scale(1.6); opacity: 0; } 60% { opacity: 1; } to { transform: scale(.72); opacity: 0; } }
 
 /* ---------- escenario ---------- */
-#stage { position: fixed; inset: 0; display: grid; place-items: center; padding: 5vh 5vw 11vh; cursor: pointer; user-select: none; }
+#stage { position: fixed; inset: 0; display: grid; place-items: center; padding: max(9vh, 70px) 5vw 90px; cursor: pointer; user-select: none; }
 .slide { width: 100%; max-width: 1400px; text-align: center; animation: slideIn .7s cubic-bezier(.2, .8, .2, 1); }
 .slide.back { animation-name: slideBack; }
 @keyframes slideIn { from { opacity: 0; transform: translateX(60px) scale(.98); filter: blur(6px); } }
@@ -110,7 +110,7 @@ button, a { font: inherit; color: inherit; }
 .drum { margin-top: 3vh; font-size: clamp(16px, 1.8vw, 26px); color: var(--muted); min-height: 1.5em; }
 .drum.go { animation: blink 1s ease-in-out infinite; color: var(--pink); }
 
-.clip-box { position: fixed; inset: 0; z-index: 8; display: none; place-items: center; background: #070815e6; backdrop-filter: blur(8px); padding: 4vh 4vw 12vh; cursor: default; }
+.clip-box { position: fixed; inset: 0; z-index: 8; display: none; place-items: center; background: #070815e6; backdrop-filter: blur(8px); padding: max(9vh, 70px) 4vw 90px; cursor: default; }
 .clip-box.on { display: grid; animation: rise .5s ease; }
 .clip-inner { width: min(1100px, 100%); display: flex; flex-direction: column; align-items: center; gap: 2vh; }
 .clip-title { font-size: clamp(20px, 2.6vw, 40px); font-weight: 800; }
@@ -150,9 +150,11 @@ button, a { font: inherit; color: inherit; }
 .mvp .pname { font-size: clamp(40px, 7vw, 120px); color: var(--gold); text-shadow: 0 0 40px #ffcc4d77; }
 
 /* ---------- HUD ---------- */
-.hud { position: fixed; left: 0; right: 0; bottom: 0; padding: 0 18px 14px; z-index: 10; transition: opacity .4s; }
+/* arriba: abajo a la derecha va el recuadro de Netlify */
+.hud { position: fixed; left: 0; right: 0; top: 0; padding: 0 18px; z-index: 10; transition: opacity .4s; }
 .hud.idle { opacity: 0; }
 .hud-bar { height: 3px; background: #ffffff14; border-radius: 99px; overflow: hidden; margin-bottom: 10px; }
+.hud-row { padding-top: 0; }
 .hud-bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--red), var(--pink), var(--blue)); transition: width .5s; }
 .hud-row { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
 .hud-spacer { flex: 1; }
