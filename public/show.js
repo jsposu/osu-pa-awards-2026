@@ -17,7 +17,7 @@ function demoBallots() {
     voter: { id: v, username: `demo${v}` },
     picks: Object.fromEntries(ALL_CATS.filter(() => rnd() > .25).map(c => {
       const set = new Map();
-      while (set.size < 3) { const p = pick(); set.set(p.id, { id: p.id, name: p.name }); }
+      while (set.size < 3) { const p = pick(); set.set(p.id, { id: p.id, name: p.name, ...(c.clips ? { clip: 'https://osu.ppy.sh/rankings/osu/performance?country=PA' } : {}) }); }
       return [c.id, [...set.values()]];
     })),
   }));
@@ -36,6 +36,24 @@ const face = (p, cls = 'av') => p.id
   ? `<img class="${cls}" src="${avatar(p.id)}" alt="" draggable="false">`
   : `<span class="${cls} initials">${esc(p.name.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase() || '?')}</span>`;
 const flag = '<span class="flag"><i></i><i></i><i></i><i></i></span>';
+// Convierte un link de clip en algo que se pueda incrustar (YouTube, Streamable, Twitch, Medal).
+function clipEmbed(url) {
+  let u; try { u = new URL(url); } catch { return null; }
+  if (u.protocol !== 'https:') return null;
+  const h = u.hostname.replace(/^www\.|^m\./, '');
+  let m;
+  if (h === 'youtu.be') return `https://www.youtube.com/embed/${encodeURIComponent(u.pathname.slice(1))}?autoplay=1`;
+  if (h === 'youtube.com') {
+    const id = u.searchParams.get('v') || (m = u.pathname.match(/^\/(?:shorts|embed|live)\/([\w-]+)/)) && m[1];
+    if (id) return `https://www.youtube.com/embed/${encodeURIComponent(id)}?autoplay=1`;
+  }
+  if (h === 'streamable.com' && (m = u.pathname.match(/^\/(?:e\/)?(\w+)/))) return `https://streamable.com/e/${m[1]}?autoplay=1`;
+  if (h === 'clips.twitch.tv' && (m = u.pathname.match(/^\/([\w-]+)/))) return `https://clips.twitch.tv/embed?clip=${m[1]}&parent=${location.hostname}&autoplay=true`;
+  if (h === 'twitch.tv' && (m = u.pathname.match(/\/clip\/([\w-]+)/))) return `https://clips.twitch.tv/embed?clip=${m[1]}&parent=${location.hostname}&autoplay=true`;
+  if (h === 'medal.tv' && (m = u.pathname.match(/\/clips?\/([\w-]+)/))) return `https://medal.tv/clip/${m[1]}?autoplay=1`;
+  return null;
+}
+
 const keyOf = p => (p.id ? `u${p.id}` : `n:${p.name.toLowerCase()}`);
 
 function spawnCircles() {
@@ -116,7 +134,8 @@ function buildSlides({ ballots, results }) {
     for (const cat of cats) {
       const top = results[cat.id].slice(0, 3);
       const tie = top[1] && top[0].points === top[1].points && top[0].firsts === top[1].firsts && top[0].votes === top[1].votes;
-      slides.push({ kind: 'cat', label: cat.name, steps: top.length, sec, cat, top, tie });
+      const clip = cat.clips ? top[0].clips?.[0]?.url : null;
+      slides.push({ kind: 'cat', label: cat.name, steps: top.length + (clip ? 1 : 0), sec, cat, top, tie, clip });
     }
     slides.push({ kind: 'summary', label: `Resumen ${sec.name}`, steps: 0, sec, items: cats.map(c => ({ cat: c, w: results[c.id][0] })) });
   });
@@ -183,7 +202,8 @@ const R = {
             <div class="stand">${labels[i]}</div>
           </div>`; }).join('')}
       </div>
-      <div class="drum" id="drum"></div></div>`;
+      <div class="drum" id="drum"></div>
+      ${s.clip ? `<div class="clip-box" id="clip-box"></div>` : ''}</div>`;
   },
 
   summary: s => `<div class="slide ${s.items.length > 16 ? 'dense' : ''}">
@@ -237,7 +257,21 @@ function applyStep(s, step, animate) {
     if (step === n - 1 && n > 0) { drum.className = 'drum go'; drum.textContent = n === 1 ? 'Y el premio es para…' : 'Y el ganador es…'; }
     else if (step >= n) { drum.className = 'drum'; drum.textContent = s.tie ? '¡Empate en primer lugar! Desempate por más 1ª opciones.' : ''; }
     else { drum.className = 'drum'; drum.textContent = ''; }
-    if (animate && step > 0) {
+    const box = $('#clip-box');
+    if (box) {
+      const on = step > n;
+      box.classList.toggle('on', on);
+      if (on && !box.dataset.ready) {
+        const emb = clipEmbed(s.clip);
+        const link = `<a href="${esc(s.clip)}" target="_blank" rel="noopener noreferrer">Abrir clip ↗</a>`;
+        box.innerHTML = `<div class="clip-inner"><div class="clip-title">🎬 El momento de ${esc(s.top[0].name)}</div>
+          ${emb ? `<div class="clip-frame"><iframe src="${esc(emb)}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe></div>` : `<p class="clip-url">${esc(s.clip)}</p>`}
+          ${link}</div>`;
+        box.dataset.ready = '1';
+      }
+      if (!on) { box.innerHTML = ''; delete box.dataset.ready; }
+    }
+    if (animate && step > 0 && step <= n) {
       const place = n - step + 1;
       if (place === 1) { sfx.win(); setTimeout(() => confetti(180), 650); }
       else sfx.reveal();
@@ -321,7 +355,7 @@ function bindControls() {
     else if (e.key.toLowerCase() === 'g') toggleOverview();
     else if (e.key.toLowerCase() === 's') toggleSound();
   });
-  stage.addEventListener('click', next);
+  stage.addEventListener('click', e => { if (!e.target.closest('.clip-inner a, .clip-frame')) next(); });
   stage.addEventListener('contextmenu', e => { e.preventDefault(); prev(); });
   $('#b-next').onclick = next;
   $('#b-prev').onclick = prev;

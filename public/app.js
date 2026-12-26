@@ -3,11 +3,14 @@ import { SECTIONS, PLAYERS, ALL_CATS, MAX_PICKS, POINTS, avatar } from './awards
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DRAFT_KEY = 'pa-awards-2026-draft';
+const SKIP_KEY = 'pa-awards-2026-skipped';
 const CAT = Object.fromEntries(ALL_CATS.map(c => [c.id, c]));
+const OPTIONAL = new Set(SECTIONS.filter(s => s.optional).flatMap(s => s.groups.flatMap(g => g.cats.map(c => c.id))));
+const isDone = id => !!state.picks[id]?.length || state.skipped.has(id);
 
 const state = {
   me: null, isAdmin: false, open: true, onlyPanama: false, apiOk: true,
-  picks: {}, saved: null, // saved = JSON del último envío
+  picks: {}, skipped: new Set(), saved: null, // saved = JSON del último envío
   section: SECTIONS[0].id, group: null,
   modalCat: null,
 };
@@ -29,7 +32,19 @@ function toast(msg) {
   toast.t = setTimeout(() => t.classList.remove('show'), 2600);
 }
 
-function saveDraft() { localStorage.setItem(DRAFT_KEY, JSON.stringify(state.picks)); }
+function saveDraft() {
+  localStorage.setItem(DRAFT_KEY, JSON.stringify(state.picks));
+  localStorage.setItem(SKIP_KEY, JSON.stringify([...state.skipped]));
+}
+
+// Acepta links sin https:// y los completa; devuelve '' si no parece un link.
+function normClip(v) {
+  let s = v.trim();
+  if (!s) return '';
+  if (!/^https?:\/\//i.test(s)) s = 'https://' + s;
+  s = s.replace(/^http:\/\//i, 'https://');
+  try { const u = new URL(s); return u.hostname.includes('.') && !/[\s<>"'`]/.test(s) && s.length <= 300 ? s : ''; } catch { return ''; }
+}
 
 // ---------- render ----------
 function renderAuth() {
@@ -60,31 +75,44 @@ function renderNotice() {
 
 function sectionCount(sec) {
   const cats = sec.groups.flatMap(g => g.cats);
-  return [cats.filter(c => state.picks[c.id]?.length).length, cats.length];
+  return [cats.filter(c => isDone(c.id)).length, cats.length];
 }
 
 function renderTabs() {
   $('#tabs').innerHTML = SECTIONS.map(s => {
     const [n, t] = sectionCount(s);
-    return `<button class="tab" role="tab" data-sec="${s.id}" aria-selected="${s.id === state.section}">${esc(s.name)} <small>${n}/${t}</small></button>`;
+    return `<button class="tab" role="tab" data-sec="${s.id}" aria-selected="${s.id === state.section}">${esc(s.name)}${s.optional ? ' <em class="opt">opcional</em>' : ''} <small>${n}/${t}</small></button>`;
   }).join('');
 }
 
 function catCard(cat) {
   const list = state.picks[cat.id] || [];
   const full = list.length >= MAX_PICKS;
+  const skipped = state.skipped.has(cat.id) && !list.length;
+  const optional = OPTIONAL.has(cat.id);
+  if (skipped) return `<article class="cat skipped" data-cat="${cat.id}">
+    <div class="cat-head"><b>${esc(cat.name)}</b><small>Saltada</small></div>
+    <p>${esc(cat.desc)}</p>
+    <button class="add" type="button" data-unskip="${cat.id}">Deshacer</button>
+  </article>`;
   return `<article class="cat ${full ? 'full' : ''}" data-cat="${cat.id}">
     <div class="cat-head"><b>${esc(cat.name)}</b><small>${list.length}/${MAX_PICKS}</small></div>
     <p>${esc(cat.desc)}</p>
     <div class="picks">${list.map((p, i) => `
-      <div class="pick">
-        <span class="pos p${i + 1}" title="${POINTS[i]} pts">${i + 1}</span>
-        ${face(p)}<span class="name">${esc(p.name)}</span>
-        ${i > 0 ? `<button type="button" data-up="${i}" aria-label="Subir ${esc(p.name)}" title="Subir">↑</button>` : ''}
-        <button type="button" data-rm="${i}" aria-label="Quitar ${esc(p.name)}" title="Quitar">×</button>
+      <div class="pick-wrap">
+        <div class="pick">
+          <span class="pos p${i + 1}" title="${POINTS[i]} pts">${i + 1}</span>
+          ${face(p)}<span class="name">${esc(p.name)}</span>
+          ${i > 0 ? `<button type="button" data-up="${i}" aria-label="Subir ${esc(p.name)}" title="Subir">↑</button>` : ''}
+          <button type="button" data-rm="${i}" aria-label="Quitar ${esc(p.name)}" title="Quitar">×</button>
+        </div>
+        ${cat.clips ? `<input class="clip-in" type="url" inputmode="url" data-clip="${i}" value="${esc(p.clip || '')}" placeholder="Link del clip (YouTube, Twitch, Medal…) · opcional" aria-label="Link del clip de ${esc(p.name)}">` : ''}
       </div>`).join('')}
     </div>
-    ${full ? '' : `<button class="add" type="button" data-open="${cat.id}" aria-label="${esc(cat.name)}: agregar jugador">+ Elegir jugador</button>`}
+    ${full ? '' : `<div class="cat-actions">
+      <button class="add" type="button" data-open="${cat.id}" aria-label="${esc(cat.name)}: agregar jugador">+ Elegir jugador</button>
+      ${optional && !list.length ? `<button class="add skip" type="button" data-skip="${cat.id}" aria-label="Saltar ${esc(cat.name)}">Saltar</button>` : ''}
+    </div>`}
   </article>`;
 }
 
@@ -93,7 +121,8 @@ function renderBoard() {
   const groups = state.group ? sec.groups.filter(g => g.name === state.group) : sec.groups;
   $('#board').innerHTML = `
     <div class="section-head">
-      <div><h2>${esc(sec.name)}</h2><p>${esc(sec.sub)}</p></div>
+      <div><h2>${esc(sec.name)}</h2><p>${esc(sec.sub)}</p>
+        ${sec.optional ? `<button class="btn" type="button" data-skipall="${sec.id}" style="margin-top:12px">Saltar las que no llené</button>` : ''}</div>
       ${sec.groups.length > 1 ? `<div class="subtabs">
         <button class="subtab" data-group="" aria-pressed="${!state.group}">Todos</button>
         ${sec.groups.map(g => `<button class="subtab" data-group="${esc(g.name)}" aria-pressed="${state.group === g.name}">${esc(g.name)}</button>`).join('')}
@@ -101,13 +130,14 @@ function renderBoard() {
     </div>
     ${groups.map(g => `
       <section class="group">
-        ${sec.groups.length > 1 ? `<div class="group-title"><h3>${esc(g.name)}</h3><span>${g.cats.filter(c => state.picks[c.id]?.length).length} / ${g.cats.length}</span></div>` : ''}
+        ${sec.groups.length > 1 ? `<div class="group-title"><h3>${esc(g.name)}</h3><span>${g.cats.filter(c => isDone(c.id)).length} / ${g.cats.length}</span></div>` : ''}
         <div class="cats">${g.cats.map(catCard).join('')}</div>
       </section>`).join('')}`;
 }
 
 function renderDock() {
-  const done = ALL_CATS.filter(c => state.picks[c.id]?.length).length;
+  const done = ALL_CATS.filter(c => isDone(c.id)).length;
+  const picked = ALL_CATS.filter(c => state.picks[c.id]?.length).length;
   $('#progress-text').textContent = `${done} de ${ALL_CATS.length} categorías`;
   $('#progress-bar').style.width = `${(done / ALL_CATS.length) * 100}%`;
   const st = $('#status');
@@ -118,7 +148,7 @@ function renderDock() {
   else if (isDirty()) { st.className = 'status dirty'; st.textContent = 'Cambios sin enviar'; }
   else { st.className = 'status ok'; st.textContent = '✓ Votos enviados'; }
   const btn = $('#submit');
-  btn.disabled = !state.apiOk || blocked || done === 0;
+  btn.disabled = !state.apiOk || blocked || picked === 0;
   btn.textContent = !state.me && state.apiOk ? 'Entrar y enviar' : (state.saved && state.saved !== '{}' ? 'Actualizar votos' : 'Enviar votos');
 }
 
@@ -172,6 +202,7 @@ function addPick(entry) {
   const list = state.picks[id] || (state.picks[id] = []);
   if (list.length >= MAX_PICKS || list.some(p => keyOf(p) === keyOf(entry))) return;
   list.push(entry);
+  state.skipped.delete(id);
   saveDraft();
   if (list.length >= MAX_PICKS) closeModal();
   else {
@@ -197,6 +228,17 @@ $('#board').addEventListener('click', e => {
   if (g) { state.group = g.dataset.group || null; renderBoard(); return; }
   const open = e.target.closest('[data-open]');
   if (open) { openModal(open.dataset.open); return; }
+  const skip = e.target.closest('[data-skip]');
+  const unskip = e.target.closest('[data-unskip]');
+  const skipAll = e.target.closest('[data-skipall]');
+  if (skip || unskip || skipAll) {
+    if (skip) state.skipped.add(skip.dataset.skip);
+    if (unskip) state.skipped.delete(unskip.dataset.unskip);
+    if (skipAll) SECTIONS.find(s => s.id === skipAll.dataset.skipall).groups.flatMap(g => g.cats)
+      .forEach(c => { if (!state.picks[c.id]?.length) state.skipped.add(c.id); });
+    saveDraft(); renderTabs(); renderBoard(); renderDock();
+    return;
+  }
   const card = e.target.closest('[data-cat]');
   if (!card) return;
   const list = state.picks[card.dataset.cat] || [];
@@ -206,6 +248,18 @@ $('#board').addEventListener('click', e => {
   else if (up) { const i = +up.dataset.up; [list[i - 1], list[i]] = [list[i], list[i - 1]]; }
   else return;
   saveDraft(); renderTabs(); renderBoard(); renderDock();
+});
+
+// links de clip: se guardan al escribir, sin volver a pintar (para no perder el foco)
+$('#board').addEventListener('input', e => {
+  const inp = e.target.closest('[data-clip]');
+  if (!inp) return;
+  const p = state.picks[inp.closest('[data-cat]').dataset.cat]?.[+inp.dataset.clip];
+  if (!p) return;
+  const v = normClip(inp.value);
+  if (v) p.clip = v; else delete p.clip;
+  inp.classList.toggle('bad', !!inp.value.trim() && !v);
+  saveDraft(); renderDock();
 });
 
 $('#m-list').addEventListener('click', e => {
@@ -224,7 +278,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.moda
 
 $('#reset').addEventListener('click', () => {
   if (!confirm('¿Borrar todas tus elecciones de este navegador? (Lo que ya enviaste sigue guardado hasta que vuelvas a enviar.)')) return;
-  state.picks = {}; saveDraft(); render();
+  state.picks = {}; state.skipped = new Set(); saveDraft(); render();
 });
 
 $('#submit').addEventListener('click', async () => {
@@ -252,6 +306,7 @@ async function init() {
   try { state.picks = JSON.parse(localStorage.getItem(DRAFT_KEY)) || {}; } catch { state.picks = {}; }
   // limpia categorías que ya no existen
   for (const k of Object.keys(state.picks)) if (!CAT[k]) delete state.picks[k];
+  try { state.skipped = new Set((JSON.parse(localStorage.getItem(SKIP_KEY)) || []).filter(k => OPTIONAL.has(k))); } catch { state.skipped = new Set(); }
   render();
   try {
     const res = await fetch('/api/me', { headers: { accept: 'application/json' } });
@@ -261,6 +316,7 @@ async function init() {
     if (state.me) {
       const v = await fetch('/api/vote').then(r => r.json());
       if (v.ballot) {
+        for (const k of Object.keys(v.ballot.picks)) if (!CAT[k]) delete v.ballot.picks[k];
         const local = pickJSON();
         state.picks = Object.keys(state.picks).length && local !== '{}' ? state.picks : structuredClone(v.ballot.picks);
         const tmp = state.picks; state.picks = v.ballot.picks; state.saved = pickJSON(); state.picks = tmp;

@@ -11,16 +11,21 @@ export function tally(ballots) {
       if (!m) continue;
       list.forEach((p, i) => {
         const key = p.id ? `u${p.id}` : `n:${p.name.toLowerCase()}`;
-        const row = m.get(key) || { id: p.id || null, name: p.name, points: 0, votes: 0, firsts: 0, rank: RANK.get(p.id) || null };
+        const row = m.get(key) || { id: p.id || null, name: p.name, points: 0, votes: 0, firsts: 0, rank: RANK.get(p.id) || null, clips: [] };
         row.points += POINTS[i] || 0;
         row.votes += 1;
         if (i === 0) row.firsts += 1;
+        if (p.clip) {
+          const c = row.clips.find(x => x.url === p.clip);
+          c ? c.count++ : row.clips.push({ url: p.clip, count: 1 });
+        }
         m.set(key, row);
       });
     }
   }
   const out = {};
   for (const [catId, m] of Object.entries(maps)) {
+    for (const row of m.values()) row.clips.sort((a, b) => b.count - a.count);
     out[catId] = [...m.values()].sort((a, b) =>
       b.points - a.points || b.firsts - a.firsts || b.votes - a.votes || a.name.localeCompare(b.name));
   }

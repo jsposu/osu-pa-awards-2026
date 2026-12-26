@@ -56,6 +56,15 @@ export const isAdmin = s => !!s && Number(s.id) === ADMIN_ID;
 const PLAYER_BY_ID = new Map(PLAYERS.map(p => [p.id, p]));
 const PLAYER_BY_NAME = new Map(PLAYERS.map(p => [p.name.toLowerCase(), p]));
 const CAT_IDS = new Set(ALL_CATS.map(c => c.id));
+const CLIP_CATS = new Set(ALL_CATS.filter(c => c.clips).map(c => c.id));
+
+// Link de clip: solo https, sin espacios ni caracteres raros, máx. 300.
+export function cleanClip(v) {
+  if (typeof v !== 'string') return null;
+  const s = v.trim();
+  if (s.length > 300 || !/^https:\/\/[^\s<>"'`]+$/.test(s)) return null;
+  try { return new URL(s).protocol === 'https:' ? s : null; } catch { return null; }
+}
 
 export function cleanBallot(input) {
   const picks = {};
@@ -76,6 +85,7 @@ export function cleanBallot(input) {
         entry = known ? { id: known.id, name: known.name } : { name };
       }
       if (!entry) continue;
+      if (CLIP_CATS.has(catId)) { const clip = cleanClip(p.clip); if (clip) entry.clip = clip; }
       const key = entry.id ? `u${entry.id}` : `n:${entry.name.toLowerCase()}`;
       if (seen.has(key)) continue;
       seen.add(key);

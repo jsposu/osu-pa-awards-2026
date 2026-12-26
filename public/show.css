@@ -107,6 +107,15 @@ button, a { font: inherit; color: inherit; }
 .drum { margin-top: 3vh; font-size: clamp(16px, 1.8vw, 26px); color: var(--muted); min-height: 1.5em; }
 .drum.go { animation: blink 1s ease-in-out infinite; color: var(--pink); }
 
+.clip-box { position: fixed; inset: 0; z-index: 8; display: none; place-items: center; background: #070815e6; backdrop-filter: blur(8px); padding: 4vh 4vw 12vh; cursor: default; }
+.clip-box.on { display: grid; animation: rise .5s ease; }
+.clip-inner { width: min(1100px, 100%); display: flex; flex-direction: column; align-items: center; gap: 2vh; }
+.clip-title { font-size: clamp(20px, 2.6vw, 40px); font-weight: 800; }
+.clip-frame { width: 100%; aspect-ratio: 16 / 9; max-height: 68vh; border-radius: 18px; overflow: hidden; border: 2px solid var(--gold); box-shadow: 0 0 60px #ffcc4d44; background: #000; }
+.clip-frame iframe { width: 100%; height: 100%; border: 0; }
+.clip-url { color: var(--muted); word-break: break-all; font-size: clamp(14px, 1.4vw, 20px); }
+.clip-inner a { padding: 10px 22px; border-radius: 999px; background: var(--pink); color: #1b0612; font-weight: 800; text-decoration: none; }
+
 /* ---------- resumen ---------- */
 .grid-sum { display: grid; grid-template-columns: repeat(auto-fit, minmax(clamp(150px, 15vw, 230px), 1fr)); gap: clamp(8px, 1vw, 14px); margin-top: 3vh; max-height: 66vh; overflow: hidden; }
 .sum { display: flex; align-items: center; gap: 10px; padding: clamp(6px, .9vh, 12px); border-radius: 14px; background: #ffffff0c; border: 1px solid #ffffff18; text-align: left; opacity: 0; animation: rise .6s forwards; }
