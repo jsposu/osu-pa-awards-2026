@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Presentación — osu! Panamá Awards 2026</title>
+  <meta name="robots" content="noindex">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/show.css">
+</head>
+<body>
+  <div class="sky" aria-hidden="true">
+    <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+    <div id="circles"></div>
+  </div>
+  <main id="stage" aria-live="polite"></main>
+  <canvas id="confetti" aria-hidden="true"></canvas>
+
+  <div class="hud" id="hud">
+    <div class="hud-bar"><i id="hud-progress"></i></div>
+    <div class="hud-row">
+      <span id="hud-label"></span>
+      <span class="hud-spacer"></span>
+      <button id="b-prev" title="Anterior (←)">←</button>
+      <button id="b-next" title="Siguiente (→ / Espacio)">→</button>
+      <button id="b-grid" title="Índice (G)">▦</button>
+      <button id="b-sound" title="Sonido (S)">♪</button>
+      <button id="b-full" title="Pantalla completa (F)">⛶</button>
+      <a href="/admin.html" title="Salir">✕</a>
+    </div>
+  </div>
+  <div class="overview" id="overview" hidden></div>
+
+  <script type="module" src="/show.js"></script>
+</body>
+</html>

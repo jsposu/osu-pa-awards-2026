@@ -1,0 +1,93 @@
+import crypto from 'node:crypto';
+import { ADMIN_ID, MAX_PICKS, PLAYERS, ALL_CATS } from '../../public/awards.js';
+
+export { ADMIN_ID };
+
+// ---------- respuestas ----------
+export const json = (data, status = 200, headers = {}) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers },
+  });
+
+// ---------- cookies ----------
+export function readCookies(req) {
+  const out = {};
+  for (const part of (req.headers.get('cookie') || '').split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return out;
+}
+
+export const cookie = (name, value, maxAge) =>
+  `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+
+// ---------- sesión firmada (HMAC) ----------
+const secret = () => {
+  const s = process.env.SESSION_SECRET;
+  if (!s || s.length < 16) throw new Error('SESSION_SECRET no está configurado');
+  return s;
+};
+const b64 = buf => Buffer.from(buf).toString('base64url');
+const sign = data => crypto.createHmac('sha256', secret()).update(data).digest('base64url');
+
+export function makeSession(user) {
+  const body = b64(JSON.stringify({ ...user, exp: Date.now() + 1000 * 60 * 60 * 24 * 30 }));
+  return `${body}.${sign(body)}`;
+}
+
+export function getSession(req) {
+  const raw = readCookies(req).pa_session;
+  if (!raw) return null;
+  const [body, sig] = raw.split('.');
+  if (!body || !sig) return null;
+  const expected = sign(body);
+  if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) return null;
+  try {
+    const data = JSON.parse(Buffer.from(body, 'base64url').toString());
+    return data.exp > Date.now() ? data : null;
+  } catch { return null; }
+}
+
+export const isAdmin = s => !!s && Number(s.id) === ADMIN_ID;
+
+// ---------- validación de votos ----------
+const PLAYER_BY_ID = new Map(PLAYERS.map(p => [p.id, p]));
+const PLAYER_BY_NAME = new Map(PLAYERS.map(p => [p.name.toLowerCase(), p]));
+const CAT_IDS = new Set(ALL_CATS.map(c => c.id));
+
+export function cleanBallot(input) {
+  const picks = {};
+  if (!input || typeof input !== 'object') return picks;
+  for (const [catId, list] of Object.entries(input)) {
+    if (!CAT_IDS.has(catId) || !Array.isArray(list)) continue;
+    const seen = new Set();
+    const out = [];
+    for (const p of list) {
+      if (out.length >= MAX_PICKS) break;
+      let entry = null;
+      if (p && Number.isInteger(p.id) && PLAYER_BY_ID.has(p.id)) {
+        entry = { id: p.id, name: PLAYER_BY_ID.get(p.id).name };
+      } else if (p && typeof p.name === 'string') {
+        const name = p.name.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 32);
+        if (!name) continue;
+        const known = PLAYER_BY_NAME.get(name.toLowerCase());
+        entry = known ? { id: known.id, name: known.name } : { name };
+      }
+      if (!entry) continue;
+      const key = entry.id ? `u${entry.id}` : `n:${entry.name.toLowerCase()}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(entry);
+    }
+    if (out.length) picks[catId] = out;
+  }
+  return picks;
+}
+
+export { tally } from '../../public/tally.js';
+
+// URL de callback registrada en la app OAuth de osu!
+export const redirectUri = req =>
+  process.env.OSU_REDIRECT_URI || `${process.env.URL || new URL(req.url).origin}/api/auth/callback`;

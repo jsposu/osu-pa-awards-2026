@@ -1,0 +1,370 @@
+import { SECTIONS, PLAYERS, ALL_CATS, avatar } from './awards.js';
+import { tally } from './tally.js';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const stage = $('#stage');
+const DEMO = new URLSearchParams(location.search).has('demo');
+
+// ---------- datos ----------
+function demoBallots() {
+  // votos de ejemplo: favorece a los jugadores con mejor rank
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const pool = PLAYERS.slice(0, 30);
+  const pick = () => pool[Math.floor(Math.pow(rnd(), 1.4) * pool.length)];
+  return Array.from({ length: 38 }, (_, v) => ({
+    voter: { id: v, username: `demo${v}` },
+    picks: Object.fromEntries(ALL_CATS.filter(() => rnd() > .25).map(c => {
+      const set = new Map();
+      while (set.size < 3) { const p = pick(); set.set(p.id, { id: p.id, name: p.name }); }
+      return [c.id, [...set.values()]];
+    })),
+  }));
+}
+
+async function loadData() {
+  if (DEMO) { const ballots = demoBallots(); return { ballots, results: tally(ballots) }; }
+  const res = await fetch('/api/admin').catch(() => null);
+  if (!res) throw { gate: 'offline' };
+  if (!res.ok) throw { gate: 'auth' };
+  return res.json();
+}
+
+// ---------- utilidades visuales ----------
+const face = (p, cls = 'av') => p.id
+  ? `<img class="${cls}" src="${avatar(p.id)}" alt="" draggable="false">`
+  : `<span class="${cls} initials">${esc(p.name.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase() || '?')}</span>`;
+const flag = '<span class="flag"><i></i><i></i><i></i><i></i></span>';
+const keyOf = p => (p.id ? `u${p.id}` : `n:${p.name.toLowerCase()}`);
+
+function spawnCircles() {
+  const box = $('#circles');
+  for (let i = 0; i < 14; i++) {
+    const d = document.createElement('div');
+    const size = 40 + Math.random() * 120;
+    Object.assign(d.style, {
+      width: `${size}px`, height: `${size}px`, left: `${Math.random() * 100}vw`,
+      animationDuration: `${18 + Math.random() * 22}s`, animationDelay: `${-Math.random() * 40}s`,
+    });
+    d.className = 'hc';
+    box.appendChild(d);
+  }
+}
+
+// ---------- sonido (WebAudio, sin archivos) ----------
+let soundOn = localStorage.getItem('pa-show-sound') !== 'off';
+let ac;
+function tone(freq, dur = .12, type = 'sine', gain = .15, when = 0) {
+  if (!soundOn) return;
+  ac ||= new AudioContext();
+  const t = ac.currentTime + when;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur);
+}
+const sfx = {
+  hit: () => { tone(880, .08, 'triangle', .12); tone(1320, .06, 'sine', .06, .01); },
+  reveal: () => { tone(523, .15, 'triangle', .1); tone(784, .2, 'triangle', .1, .08); },
+  win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .5, 'triangle', .12, i * .09)),
+  whoosh: () => tone(220, .2, 'sine', .05),
+};
+
+// ---------- confeti ----------
+const cv = $('#confetti'), cx = cv.getContext('2d');
+let parts = [], raf = null;
+const COLORS = ['#e8202a', '#ffffff', '#2a5cf0', '#ff66aa', '#ffcc4d'];
+function confetti(amount = 160, spread = 1) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio;
+  for (let i = 0; i < amount; i++) {
+    const fromLeft = i % 2 === 0;
+    parts.push({
+      x: fromLeft ? 0 : cv.width, y: cv.height * (.55 + Math.random() * .2),
+      vx: (fromLeft ? 1 : -1) * (8 + Math.random() * 14) * devicePixelRatio * spread,
+      vy: -(14 + Math.random() * 16) * devicePixelRatio,
+      w: (6 + Math.random() * 8) * devicePixelRatio, h: (8 + Math.random() * 10) * devicePixelRatio,
+      r: Math.random() * Math.PI, vr: (Math.random() - .5) * .3, c: COLORS[i % COLORS.length], life: 0,
+    });
+  }
+  if (!raf) raf = requestAnimationFrame(tick);
+}
+function tick() {
+  cx.clearRect(0, 0, cv.width, cv.height);
+  parts = parts.filter(p => p.y < cv.height + 40 && p.life < 400);
+  for (const p of parts) {
+    p.life++; p.vy += .45 * devicePixelRatio; p.vx *= .985; p.vy *= .99;
+    p.x += p.vx; p.y += p.vy; p.r += p.vr;
+    cx.save(); cx.translate(p.x, p.y); cx.rotate(p.r);
+    cx.fillStyle = p.c; cx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.life / 8)));
+    cx.restore();
+  }
+  raf = parts.length ? requestAnimationFrame(tick) : (cx.clearRect(0, 0, cv.width, cv.height), null);
+}
+
+// ---------- construir diapositivas ----------
+function buildSlides({ ballots, results }) {
+  const slides = [];
+  const catsWithVotes = ALL_CATS.filter(c => results[c.id]?.length);
+  slides.push({ kind: 'intro', label: 'Inicio', steps: 0, voters: ballots.length, cats: catsWithVotes.length });
+
+  SECTIONS.forEach((sec, si) => {
+    const cats = sec.groups.flatMap(g => g.cats.map(c => ({ ...c, group: g.name }))).filter(c => results[c.id]?.length);
+    if (!cats.length) return;
+    slides.push({ kind: 'section', label: sec.name, steps: 0, sec, num: si + 1, count: cats.length });
+    for (const cat of cats) {
+      const top = results[cat.id].slice(0, 3);
+      const tie = top[1] && top[0].points === top[1].points && top[0].firsts === top[1].firsts && top[0].votes === top[1].votes;
+      slides.push({ kind: 'cat', label: cat.name, steps: top.length, sec, cat, top, tie });
+    }
+    slides.push({ kind: 'summary', label: `Resumen ${sec.name}`, steps: 0, sec, items: cats.map(c => ({ cat: c, w: results[c.id][0] })) });
+  });
+
+  // quién ganó más categorías
+  const wins = new Map();
+  for (const c of catsWithVotes) {
+    const w = results[c.id][0];
+    const k = keyOf(w);
+    const row = wins.get(k) || { ...w, wins: 0, pts: 0, cats: [] };
+    row.wins++; row.pts += w.points; row.cats.push(c.name);
+    wins.set(k, row);
+  }
+  const board = [...wins.values()].sort((a, b) => b.wins - a.wins || b.pts - a.pts).slice(0, 5);
+  if (board.length) {
+    slides.push({ kind: 'board', label: 'Más premiados', steps: board.length, board });
+    slides.push({ kind: 'mvp', label: 'MVP', steps: 1, p: board[0] });
+  }
+  slides.push({ kind: 'outro', label: 'Gracias', steps: 0, voters: ballots.length });
+  return slides;
+}
+
+// ---------- render por tipo ----------
+const R = {
+  intro: s => `<div class="slide">
+    <div class="big-circle rise">osu!</div>
+    <div class="eyebrow rise" style="animation-delay:.15s">${flag}&nbsp; osu! Panamá presenta</div>
+    <div class="title rise" style="animation-delay:.3s">Awards <em>2026</em></div>
+    <p class="sub rise" style="animation-delay:.45s">Los mejores jugadores de Panamá, votados por la comunidad.</p>
+    <div class="chips rise" style="animation-delay:.6s"><span class="chip"><b>${s.voters}</b> votantes</span><span class="chip"><b>${s.cats}</b> categorías</span><span class="chip"><b>6</b> secciones</span></div>
+    <div class="hint">Presiona → o Espacio para empezar</div></div>`,
+
+  section: s => `<div class="slide section-slide">
+    <div class="sec-num">0${s.num}</div>
+    <div class="eyebrow rise">Sección ${s.num} de ${SECTIONS.length}</div>
+    <div class="title rise" style="animation-delay:.15s">${esc(s.sec.name)}</div>
+    <div class="stripe"></div>
+    <p class="sub rise" style="animation-delay:.35s">${esc(s.sec.sub)}</p>
+    <div class="chips rise" style="animation-delay:.5s"><span class="chip"><b>${s.count}</b> premios</span></div></div>`,
+
+  cat: s => {
+    const n = s.top.length;
+    const order = n === 3 ? [1, 0, 2] : n === 2 ? [1, 0] : [0];
+    const labels = ['1º', '2º', '3º'];
+    const judge = ['300', '100', '50'];
+    return `<div class="slide">
+      <div class="cat-top">
+        <div class="eyebrow rise">${esc(s.sec.name)}${s.cat.group !== s.sec.name ? ` · ${esc(s.cat.group)}` : ''}</div>
+        <div class="cat-name rise" style="animation-delay:.1s">${esc(s.cat.name)}</div>
+        <div class="cat-desc rise" style="animation-delay:.2s">${esc(s.cat.desc)}</div>
+      </div>
+      <div class="podium n${n}">
+        ${order.map(i => { const p = s.top[i]; return `
+          <div class="spot p${i + 1} rise" data-place="${i + 1}" style="animation-delay:${.3 + i * .08}s">
+            <div class="card">
+              <div class="face front"><div class="q">?</div><small>${labels[i]} LUGAR</small></div>
+              <div class="face back">
+                <div class="judgement">${judge[i]}</div>
+                <div class="av-wrap">${face(p)}</div>
+                <div class="pname">${esc(p.name)}</div>
+                <div class="pmeta"><b>${p.points}</b> pts · ${p.votes} votos${p.rank ? ` · #${p.rank} PA` : ''}</div>
+              </div>
+            </div>
+            <div class="stand">${labels[i]}</div>
+          </div>`; }).join('')}
+      </div>
+      <div class="drum" id="drum"></div></div>`;
+  },
+
+  summary: s => `<div class="slide ${s.items.length > 16 ? 'dense' : ''}">
+    <div class="eyebrow rise">Resumen</div>
+    <div class="cat-name rise" style="animation-delay:.1s">Ganadores de ${esc(s.sec.name)}</div>
+    <div class="grid-sum">${s.items.map((it, i) => `
+      <div class="sum" style="animation-delay:${.2 + i * .04}s">${face(it.w, '')}<div><small>${esc(it.cat.name)}</small><b>${esc(it.w.name)}</b></div></div>`).join('')}
+    </div></div>`,
+
+  board: s => `<div class="slide">
+    <div class="eyebrow rise">El gran final</div>
+    <div class="cat-name rise" style="animation-delay:.1s">Los más premiados</div>
+    <div class="cat-desc rise" style="animation-delay:.2s">Jugadores que ganaron más categorías</div>
+    <div class="board">${s.board.map((p, i) => `
+      <div class="row ${i === 0 ? 'first' : ''}" data-row="${i}">
+        <span class="pos">${i + 1}</span>${face(p, '')}
+        <div class="who"><b>${esc(p.name)}</b><small>${p.cats.slice(0, 5).map(esc).join(' · ')}${p.cats.length > 5 ? ' …' : ''}</small></div>
+        <span class="wins">${p.wins}<small>${p.wins === 1 ? 'premio' : 'premios'}</small></span>
+      </div>`).join('')}
+    </div></div>`,
+
+  mvp: s => `<div class="slide mvp">
+    <div class="eyebrow rise">${flag}&nbsp; MVP de los osu! Panamá Awards 2026</div>
+    <div class="spot p1 mvp-spot" data-place="1" style="max-width:640px;margin:2vh auto 0">
+      <div class="card" style="height:clamp(300px,58vh,620px)">
+        <div class="face front"><div class="q" style="width:30%">?</div><small>¿QUIÉN SERÁ?</small></div>
+        <div class="face back">
+          <div class="judgement">SS</div>
+          <div class="av-wrap" style="width:46%;max-width:300px">${face(s.p)}</div>
+          <div class="pname" style="font-size:clamp(36px,6vw,96px)">${esc(s.p.name)}</div>
+          <div class="pmeta"><b>${s.p.wins}</b> premios ganados</div>
+        </div>
+      </div>
+    </div></div>`,
+
+  outro: s => `<div class="slide">
+    <div class="big-circle rise">${flag}</div>
+    <div class="title rise" style="animation-delay:.15s">¡Gracias, <em>Panamá!</em></div>
+    <p class="sub rise" style="animation-delay:.3s">${s.voters} jugadores votaron en los osu! Panamá Awards 2026. Nos vemos el próximo año.</p></div>`,
+};
+
+// ---------- aplicar paso (revelaciones) ----------
+function applyStep(s, step, animate) {
+  if (s.kind === 'cat') {
+    const n = s.top.length;
+    stage.querySelectorAll('.spot').forEach(el => {
+      const place = +el.dataset.place;
+      el.classList.toggle('shown', step >= n - place + 1);
+    });
+    const drum = $('#drum');
+    if (step === n - 1 && n > 0) { drum.className = 'drum go'; drum.textContent = n === 1 ? 'Y el premio es para…' : 'Y el ganador es…'; }
+    else if (step >= n) { drum.className = 'drum'; drum.textContent = s.tie ? '¡Empate en primer lugar! Desempate por más 1ª opciones.' : ''; }
+    else { drum.className = 'drum'; drum.textContent = ''; }
+    if (animate && step > 0) {
+      const place = n - step + 1;
+      if (place === 1) { sfx.win(); setTimeout(() => confetti(180), 650); }
+      else sfx.reveal();
+    }
+  }
+  if (s.kind === 'board') {
+    const n = s.board.length;
+    stage.querySelectorAll('.row').forEach(el => el.classList.toggle('shown', step >= n - +el.dataset.row));
+    if (animate && step > 0) { step === n ? (sfx.win(), confetti(120)) : sfx.hit(); }
+  }
+  if (s.kind === 'mvp') {
+    stage.querySelector('.mvp-spot').classList.toggle('shown', step >= 1);
+    if (animate && step >= 1) {
+      sfx.win();
+      setTimeout(() => confetti(260, 1.2), 600);
+      setTimeout(() => confetti(200, 1), 1600);
+      setTimeout(() => confetti(200, .8), 2600);
+    }
+  }
+}
+
+// ---------- navegación ----------
+let slides = [], cur = 0, step = 0;
+
+function show(i, st, { animate = true, back = false } = {}) {
+  cur = Math.max(0, Math.min(slides.length - 1, i));
+  const s = slides[cur];
+  step = Math.max(0, Math.min(s.steps, st));
+  stage.innerHTML = R[s.kind](s);
+  const el = stage.firstElementChild;
+  if (back) el.classList.add('back');
+  if (!animate) el.classList.add('instant');
+  applyStep(s, step, false);
+  if (!animate) requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('instant')));
+  else sfx.whoosh();
+  updateHud();
+}
+
+function next() {
+  const s = slides[cur];
+  if (step < s.steps) { step++; applyStep(s, step, true); updateHud(); }
+  else if (cur < slides.length - 1) show(cur + 1, 0);
+}
+function prev() {
+  const s = slides[cur];
+  if (step > 0) { step--; applyStep(s, step, false); updateHud(); }
+  else if (cur > 0) show(cur - 1, slides[cur - 1].steps, { animate: false, back: true });
+}
+
+function updateHud() {
+  $('#hud-progress').style.width = `${((cur + 1) / slides.length) * 100}%`;
+  $('#hud-label').textContent = `${cur + 1} / ${slides.length} · ${slides[cur].label}${DEMO ? ' · DEMO' : ''}`;
+  history.replaceState(null, '', `${location.search}#${cur}.${step}`);
+  $('#b-sound').classList.toggle('off', !soundOn);
+}
+
+function toggleOverview(force) {
+  const ov = $('#overview');
+  const open = force ?? ov.hidden;
+  ov.hidden = !open;
+  if (!open) return;
+  ov.innerHTML = `<h2>Índice</h2><div class="ov-grid">${slides.map((s, i) => `
+    <button data-go="${i}" class="${i === cur ? 'cur' : ''}"><small>${i + 1} · ${esc(s.sec?.name || '')}</small>${esc(s.label)}</button>`).join('')}</div>`;
+  ov.querySelector('.cur')?.scrollIntoView({ block: 'center' });
+}
+
+function fullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen?.();
+}
+
+function bindControls() {
+  document.addEventListener('keydown', e => {
+    if (e.target.closest?.('input')) return;
+    if (!$('#overview').hidden && e.key === 'Escape') return toggleOverview(false);
+    if (['ArrowRight', ' ', 'PageDown', 'Enter'].includes(e.key)) { e.preventDefault(); next(); }
+    else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); prev(); }
+    else if (e.key === 'Home') show(0, 0);
+    else if (e.key === 'End') show(slides.length - 1, 0);
+    else if (e.key.toLowerCase() === 'f') fullscreen();
+    else if (e.key.toLowerCase() === 'g') toggleOverview();
+    else if (e.key.toLowerCase() === 's') toggleSound();
+  });
+  stage.addEventListener('click', next);
+  stage.addEventListener('contextmenu', e => { e.preventDefault(); prev(); });
+  $('#b-next').onclick = next;
+  $('#b-prev').onclick = prev;
+  $('#b-full').onclick = fullscreen;
+  $('#b-grid').onclick = () => toggleOverview();
+  $('#b-sound').onclick = toggleSound;
+  $('#overview').addEventListener('click', e => {
+    const b = e.target.closest('[data-go]');
+    if (b) { toggleOverview(false); show(+b.dataset.go, 0); }
+    else if (e.target.id === 'overview') toggleOverview(false);
+  });
+  let idle;
+  const wake = () => { $('#hud').classList.remove('idle'); clearTimeout(idle); idle = setTimeout(() => $('#hud').classList.add('idle'), 2500); };
+  document.addEventListener('mousemove', wake); wake();
+}
+
+function toggleSound() {
+  soundOn = !soundOn;
+  localStorage.setItem('pa-show-sound', soundOn ? 'on' : 'off');
+  if (soundOn) sfx.hit();
+  updateHud();
+}
+
+// ---------- inicio ----------
+async function init() {
+  spawnCircles();
+  let data;
+  try { data = await loadData(); }
+  catch (e) {
+    $('#hud').hidden = true;
+    stage.innerHTML = `<div class="slide gate">
+      <div class="big-circle">osu!</div>
+      <div class="cat-name">Solo para <span style="color:var(--pink)">Osakari</span></div>
+      <p class="sub">${e.gate === 'offline'
+        ? 'El servidor no responde.'
+        : 'La presentación usa los votos reales, así que solo la cuenta de osu! de Osakari puede abrirla.'}</p>
+      ${e.gate === 'offline' ? '<a href="?demo=1">Ver demo con votos de ejemplo</a>' : '<a href="/api/auth/login">Entrar con osu!</a>'}
+    </div>`;
+    return;
+  }
+  slides = buildSlides(data);
+  bindControls();
+  const [i, st] = (location.hash.slice(1) || '0.0').split('.').map(Number);
+  show(i || 0, st || 0, { animate: !(i || st) });
+}
+init();

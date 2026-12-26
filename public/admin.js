@@ -1,0 +1,128 @@
+import { SECTIONS, ALL_CATS, avatar } from './awards.js';
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let data = null;
+
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+async function load() {
+  const res = await fetch('/api/admin').catch(() => null);
+  if (!res || !res.ok) {
+    const me = res ? null : undefined;
+    $('#app').innerHTML = `<div class="gate">
+      <h1 style="font-size:48px">Solo para <em>Osakari</em>.</h1>
+      <p class="lead" style="margin:0 auto 20px">Esta página muestra los resultados. Entra con la cuenta de osu! de Osakari para verla.</p>
+      ${me === undefined ? '<p class="lead" style="margin:0 auto">El servidor no responde. Para probar la presentación con datos de ejemplo abre <a href="/presentacion.html?demo=1">la demo</a>.</p>' : '<a class="btn primary" href="/api/auth/login">Entrar con osu!</a>'}
+    </div>`;
+    return;
+  }
+  data = await res.json();
+  render();
+}
+
+function render() {
+  const { ballots, results, config } = data;
+  const withVotes = ALL_CATS.filter(c => results[c.id]?.length).length;
+  const totalPicks = ballots.reduce((n, b) => n + Object.values(b.picks).reduce((m, l) => m + l.length, 0), 0);
+  $('#app').innerHTML = `
+    <section class="hero" style="padding-top:20px">
+      <div class="eyebrow">RESULTADOS EN VIVO</div>
+      <h1 style="font-size:clamp(40px,6vw,70px)">Hola, <em>Osakari.</em></h1>
+    </section>
+    <div class="stats">
+      <div class="stat"><b>${ballots.length}</b><span>votantes</span></div>
+      <div class="stat"><b>${withVotes}/${ALL_CATS.length}</b><span>categorías con votos</span></div>
+      <div class="stat"><b>${totalPicks}</b><span>elecciones en total</span></div>
+      <div class="stat"><b style="color:${config.open ? 'var(--ok)' : 'var(--gold)'}">${config.open ? 'Abierta' : 'Cerrada'}</b><span>votación</span></div>
+    </div>
+    <div class="controls">
+      <a class="btn primary" href="/presentacion.html">▶ Iniciar presentación</a>
+      <label class="toggle"><input type="checkbox" id="open" ${config.open ? 'checked' : ''}> Votación abierta</label>
+      <label class="toggle"><input type="checkbox" id="pa" ${config.onlyPanama ? 'checked' : ''}> Solo cuentas de Panamá</label>
+      <button class="btn" id="refresh">↻ Actualizar</button>
+      <button class="btn" id="csv">Descargar CSV</button>
+      <button class="btn" id="json">Descargar JSON</button>
+    </div>
+
+    <div class="panel">
+      <h2>Resultados por categoría</h2>
+      <p style="color:var(--muted);margin:-6px 0 12px;font-size:13px">Puntos: 1ª opción 3 · 2ª 2 · 3ª 1. Empates: gana quien tenga más 1ª opciones, luego más votos.</p>
+      ${SECTIONS.map(s => `
+        <div class="sec-label">${esc(s.name.toUpperCase())}</div>
+        <div class="res-grid">
+          ${s.groups.flatMap(g => g.cats).map(c => {
+            const r = results[c.id] || [];
+            return `<div class="res"><h4>${esc(c.name)} <small>${r.reduce((n, x) => n + x.votes, 0)} votos</small></h4>
+              ${r.length ? `<ol>${r.slice(0, 5).map((x, i) => `<li><span style="width:16px;color:var(--muted)">${i + 1}</span>
+                ${x.id ? `<img class="av" src="${avatar(x.id)}" alt="">` : '<span class="av initials">?</span>'}
+                <span class="n">${esc(x.name)}</span><span class="pts">${x.points} pts · ${x.firsts}×1º</span></li>`).join('')}</ol>`
+                : '<div class="empty">Sin votos todavía</div>'}
+            </div>`;
+          }).join('')}
+        </div>`).join('')}
+    </div>
+
+    <div class="panel">
+      <h2>Votantes (${ballots.length})</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Jugador</th><th>País</th><th>Categorías</th><th>Última actualización</th><th></th></tr></thead>
+        <tbody>${ballots.map(b => `<tr>
+          <td><img src="${esc(b.voter.avatar || avatar(b.voter.id))}" alt=""><a href="https://osu.ppy.sh/users/${b.voter.id}" target="_blank" rel="noopener">${esc(b.voter.username)}</a></td>
+          <td>${esc(b.voter.country || '')}</td>
+          <td>${Object.keys(b.picks).length}</td>
+          <td>${new Date(b.updatedAt).toLocaleString('es-PA')}</td>
+          <td><details><summary>ver</summary><div style="font-size:12px;color:var(--muted);max-width:420px">${Object.entries(b.picks).map(([k, l]) => `<div><b style="color:var(--text)">${esc(ALL_CATS.find(c => c.id === k)?.name || k)}:</b> ${l.map(p => esc(p.name)).join(', ')}</div>`).join('')}</div>
+            <button class="btn danger" style="margin-top:8px" data-del="${b.voter.id}" data-name="${esc(b.voter.username)}">Borrar voto</button></details></td>
+        </tr>`).join('') || '<tr><td colspan="5" style="color:var(--muted)">Nadie ha votado todavía.</td></tr>'}</tbody>
+      </table></div>
+    </div>`;
+
+  $('#open').onchange = e => setConfig({ open: e.target.checked });
+  $('#pa').onchange = e => setConfig({ onlyPanama: e.target.checked });
+  $('#refresh').onclick = () => load().then(() => toast('Actualizado'));
+  $('#csv').onclick = downloadCSV;
+  $('#json').onclick = () => download('votos-pa-awards-2026.json', JSON.stringify(data, null, 2), 'application/json');
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => delBallot(+b.dataset.del, b.dataset.name));
+}
+
+async function post(body) {
+  const res = await fetch('/api/admin', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const d = await res.json();
+  if (!res.ok) throw new Error(d.error || 'Error');
+  return d;
+}
+
+async function setConfig(patch) {
+  try { const d = await post({ action: 'config', ...patch }); data.config = d.config; render(); toast('Guardado'); }
+  catch (e) { toast(e.message); }
+}
+
+async function delBallot(id, name) {
+  if (!confirm(`¿Borrar el voto de ${name}? No se puede deshacer.`)) return;
+  try { await post({ action: 'delete', voterId: id }); await load(); toast('Voto borrado'); }
+  catch (e) { toast(e.message); }
+}
+
+function download(name, text, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function downloadCSV() {
+  const q = v => `"${String(v).replace(/"/g, '""')}"`;
+  const rows = [['seccion', 'categoria', 'puesto', 'jugador', 'osu_id', 'puntos', 'votos', 'primeras'].join(',')];
+  for (const c of ALL_CATS) (data.results[c.id] || []).forEach((r, i) =>
+    rows.push([c.sectionName, c.name, i + 1, r.name, r.id || '', r.points, r.votes, r.firsts].map(q).join(',')));
+  rows.push('', ['votante', 'osu_id', 'pais', 'categoria', 'opcion', 'jugador'].join(','));
+  for (const b of data.ballots) for (const [k, l] of Object.entries(b.picks)) l.forEach((p, i) =>
+    rows.push([b.voter.username, b.voter.id, b.voter.country, ALL_CATS.find(c => c.id === k)?.name || k, i + 1, p.name].map(q).join(',')));
+  download('resultados-pa-awards-2026.csv', '\ufeff' + rows.join('\n'), 'text/csv');
+}
+
+load();

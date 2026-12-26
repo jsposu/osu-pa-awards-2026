@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>osu! Panamá — Awards 2026</title>
+  <meta name="description" content="Vota por los mejores jugadores de osu! Panamá en cada skillset.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='46' fill='%23ff66aa'/><circle cx='50' cy='50' r='30' fill='none' stroke='white' stroke-width='8'/></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="bg-deco"></div>
+  <div class="wrap">
+    <header class="top">
+      <div class="logo">osu!</div>
+      <div class="brand"><b>osu! Panamá</b><span>Community awards</span></div>
+      <div class="spacer"></div>
+      <div id="auth"></div>
+    </header>
+
+    <section class="hero">
+      <div class="eyebrow"><span class="flag"><i></i><i></i><i></i><i></i></span> OSU!STANDARD / PANAMÁ</div>
+      <h1>Awards <em>2026.</em></h1>
+      <p class="lead">Elige hasta tres jugadores por categoría en seis secciones. Tu 1ª opción vale 3 puntos, la 2ª 2 y la 3ª 1.</p>
+      <div id="notice"></div>
+    </section>
+
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Secciones"></nav>
+    <main id="board"></main>
+
+    <div class="dock">
+      <div class="dock-inner">
+        <div class="progress">
+          <small id="progress-text">0 de 90 categorías</small>
+          <div class="bar"><i id="progress-bar" style="width:0"></i></div>
+        </div>
+        <span class="status" id="status"></span>
+        <button class="btn" id="reset" type="button">Borrar todo</button>
+        <button class="btn primary" id="submit" type="button">Enviar votos</button>
+      </div>
+    </div>
+    <footer>Top 50 osu!standard Panamá · Categorías basadas en los osu! CR Awards 2026 · Hecho para la comunidad de Panamá 🇵🇦</footer>
+  </div>
+
+  <div class="modal" id="modal" aria-hidden="true">
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="m-title">
+      <div class="sheet-head">
+        <div class="row">
+          <div><h3 id="m-title"></h3><p id="m-desc"></p></div>
+          <button class="x" id="m-close" type="button" aria-label="Cerrar">×</button>
+        </div>
+        <input class="search" id="m-search" type="search" placeholder="Buscar jugador o escribir otro nombre…" autocomplete="off">
+      </div>
+      <div class="plist" id="m-list"></div>
+    </div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
