@@ -73,7 +73,8 @@ h1 em { font-style: normal; background: linear-gradient(90deg, var(--red), var(-
 .notice p b { color: var(--text); }
 
 /* tabs */
-.tabs { display: flex; gap: 8px; overflow-x: auto; padding: 22px 0 6px; position: sticky; top: 0; z-index: 5; background: linear-gradient(var(--bg) 85%, #0b0d1a00); scrollbar-width: none; }
+.tabs { display: flex; gap: 8px; overflow-x: auto; padding: 22px 0 6px; position: sticky; top: 0; z-index: 5; background: transparent; scrollbar-width: none; transition: background .2s, box-shadow .2s; }
+.tabs.stuck { background: #0b0d1ae6; box-shadow: 0 0 0 100vmax #0b0d1ae6, 0 12px 24px -12px #000a; clip-path: inset(0 -100vmax -30px); backdrop-filter: blur(10px); padding-bottom: 12px; }
 .tab { flex: none; padding: 10px 16px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); font-weight: 600; display: flex; gap: 10px; align-items: center; }
 .tab small { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .tab[aria-selected="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }

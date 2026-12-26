@@ -299,6 +299,12 @@ $('#submit').addEventListener('click', async () => {
   render();
 });
 
+// la barra de pestañas solo se oscurece cuando queda pegada arriba
+const tabsEl = $('#tabs');
+const onScroll = () => tabsEl.classList.toggle('stuck', tabsEl.getBoundingClientRect().top <= 1);
+window.addEventListener('scroll', onScroll, { passive: true });
+onScroll();
+
 window.addEventListener('beforeunload', e => { if (isDirty()) { e.preventDefault(); } });
 
 // ---------- inicio ----------
