@@ -95,8 +95,8 @@ function catCard(cat) {
     <p>${esc(cat.desc)}</p>
     <button class="add" type="button" data-unskip="${cat.id}">Deshacer</button>
   </article>`;
-  return `<article class="cat ${full ? 'full' : ''}" data-cat="${cat.id}">
-    <div class="cat-head"><b>${esc(cat.name)}</b><small>${list.length}/${MAX_PICKS}</small></div>
+  return `<article class="cat ${list.length ? 'done' : ''}" data-cat="${cat.id}">
+    <div class="cat-head"><b>${esc(cat.name)}</b><small>${list.length ? `✓ ${list.length}/${MAX_PICKS}` : `0/${MAX_PICKS}`}</small></div>
     <p>${esc(cat.desc)}</p>
     <div class="picks">${list.map((p, i) => `
       <div class="pick-wrap">
@@ -106,11 +106,11 @@ function catCard(cat) {
           ${i > 0 ? `<button type="button" data-up="${i}" aria-label="Subir ${esc(p.name)}" title="Subir">↑</button>` : ''}
           <button type="button" data-rm="${i}" aria-label="Quitar ${esc(p.name)}" title="Quitar">×</button>
         </div>
-        ${cat.clips ? `<input class="clip-in" type="url" inputmode="url" data-clip="${i}" value="${esc(p.clip || '')}" placeholder="Link del clip (YouTube, Twitch, Medal…) · opcional" aria-label="Link del clip de ${esc(p.name)}">` : ''}
+        ${cat.clips ? `<input class="clip-in" type="url" inputmode="url" data-clip="${i}" value="${esc(p.clip || '')}" placeholder="${esc(cat.linkLabel || 'Link')} · opcional" aria-label="${esc(cat.linkLabel || 'Link')} de ${esc(p.name)}">` : ''}
       </div>`).join('')}
     </div>
     ${full ? '' : `<div class="cat-actions">
-      <button class="add" type="button" data-open="${cat.id}" aria-label="${esc(cat.name)}: agregar jugador">+ Elegir jugador</button>
+      <button class="add" type="button" data-open="${cat.id}" aria-label="${esc(cat.name)}: agregar jugador">${list.length ? '+ Agregar otro (opcional)' : '+ Elegir jugador'}</button>
       ${optional && !list.length ? `<button class="add skip" type="button" data-skip="${cat.id}" aria-label="Saltar ${esc(cat.name)}">Saltar</button>` : ''}
     </div>`}
   </article>`;
@@ -176,13 +176,18 @@ function renderList() {
     + (!q ? `<p style="color:var(--muted);font-size:13px;padding:8px 10px">¿No está en el top 50? Escribe su nombre arriba para agregarlo.</p>` : '');
 }
 
+const modalHint = (cat, n) => n === 0
+  ? `${cat.desc} · Con 1 jugador basta; puedes agregar hasta ${MAX_PICKS}.`
+  : `Elegiste ${n}. ¿Agregar otro? Opción ${n + 1} de ${MAX_PICKS} (${POINTS[n]} pts) · opcional`;
+
 function openModal(catId) {
   state.modalCat = catId;
   const cat = CAT[catId];
   $('#m-title').textContent = cat.name;
   const n = (state.picks[catId] || []).length;
-  $('#m-desc').textContent = `${cat.desc} · Opción ${n + 1} de ${MAX_PICKS} (${POINTS[n]} pts)`;
+  $('#m-desc').textContent = modalHint(cat, n);
   $('#m-search').value = '';
+  $('#m-done').hidden = n === 0;
   renderList();
   $('#modal').classList.add('open');
   $('#modal').setAttribute('aria-hidden', 'false');
@@ -206,7 +211,8 @@ function addPick(entry) {
   saveDraft();
   if (list.length >= MAX_PICKS) closeModal();
   else {
-    $('#m-desc').textContent = `${CAT[id].desc} · Opción ${list.length + 1} de ${MAX_PICKS} (${POINTS[list.length]} pts)`;
+    $('#m-desc').textContent = modalHint(CAT[id], list.length);
+    $('#m-done').hidden = false;
     $('#m-search').value = '';
     renderList();
     $('#m-search').focus();
@@ -273,6 +279,7 @@ $('#m-search').addEventListener('keydown', e => {
   if (e.key === 'Enter') { e.preventDefault(); $('#m-list .prow:not([disabled])')?.click(); }
 });
 $('#m-close').addEventListener('click', closeModal);
+$('#m-done').addEventListener('click', closeModal);
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.modalCat) closeModal(); });
 

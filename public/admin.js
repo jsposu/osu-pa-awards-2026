@@ -61,7 +61,7 @@ function render() {
               ${r.length ? `<ol>${r.slice(0, 5).map((x, i) => `<li><span style="width:16px;color:var(--muted)">${i + 1}</span>
                 ${x.id ? `<img class="av" src="${avatar(x.id)}" alt="">` : '<span class="av initials">?</span>'}
                 <span class="n">${esc(x.name)}</span><span class="pts">${x.points} pts · ${x.firsts}×1º</span></li>
-                ${(x.clips || []).map(cl => `<li style="padding-left:24px;font-size:12px"><a href="${esc(safeUrl(cl.url))}" target="_blank" rel="noopener noreferrer" style="color:var(--pink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🎬 ${esc(cl.url)}</a>${cl.count > 1 ? ` <span class="pts">×${cl.count}</span>` : ''}</li>`).join('')}`).join('')}</ol>`
+                ${(x.clips || []).map(cl => `<li style="padding-left:24px;font-size:12px"><a href="${esc(safeUrl(cl.url))}" target="_blank" rel="noopener noreferrer" style="color:var(--pink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🔗 ${esc(cl.url)}</a>${cl.count > 1 ? ` <span class="pts">×${cl.count}</span>` : ''}</li>`).join('')}`).join('')}</ol>`
                 : '<div class="empty">Sin votos todavía</div>'}
             </div>`;
           }).join('')}
@@ -71,15 +71,15 @@ function render() {
     <div class="panel">
       <h2>Votantes (${ballots.length})</h2>
       <div class="table-wrap"><table>
-        <thead><tr><th>Jugador</th><th>País</th><th>Categorías</th><th>Última actualización</th><th></th></tr></thead>
+        <thead><tr><th>Jugador</th><th>País</th><th>Categorías</th><th>Última actualización</th><th>Votos</th><th></th></tr></thead>
         <tbody>${ballots.map(b => `<tr>
           <td><img src="${esc(b.voter.avatar || avatar(b.voter.id))}" alt=""><a href="https://osu.ppy.sh/users/${b.voter.id}" target="_blank" rel="noopener">${esc(b.voter.username)}</a></td>
           <td>${esc(b.voter.country || '')}</td>
           <td>${Object.keys(b.picks).length}</td>
           <td>${new Date(b.updatedAt).toLocaleString('es-PA')}</td>
-          <td><details><summary>ver</summary><div style="font-size:12px;color:var(--muted);max-width:420px">${Object.entries(b.picks).map(([k, l]) => `<div><b style="color:var(--text)">${esc(ALL_CATS.find(c => c.id === k)?.name || k)}:</b> ${l.map(p => esc(p.name) + (p.clip ? ` <a href="${esc(safeUrl(p.clip))}" target="_blank" rel="noopener noreferrer" style="color:var(--pink)">🎬</a>` : '')).join(', ')}</div>`).join('')}</div>
-            <button class="btn danger" style="margin-top:8px" data-del="${b.voter.id}" data-name="${esc(b.voter.username)}">Borrar voto</button></details></td>
-        </tr>`).join('') || '<tr><td colspan="5" style="color:var(--muted)">Nadie ha votado todavía.</td></tr>'}</tbody>
+          <td><details><summary>ver</summary><div style="font-size:12px;color:var(--muted);max-width:420px">${Object.entries(b.picks).map(([k, l]) => `<div><b style="color:var(--text)">${esc(ALL_CATS.find(c => c.id === k)?.name || k)}:</b> ${l.map(p => esc(p.name) + (p.clip ? ` <a href="${esc(safeUrl(p.clip))}" target="_blank" rel="noopener noreferrer" style="color:var(--pink)">🔗</a>` : '')).join(', ')}</div>`).join('')}</div></details></td>
+          <td><button class="btn danger" data-del="${b.voter.id}" data-name="${esc(b.voter.username)}" title="Borra todo su voto para que vuelva a votar desde cero">Resetear voto</button></td>
+        </tr>`).join('') || '<tr><td colspan="6" style="color:var(--muted)">Nadie ha votado todavía.</td></tr>'}</tbody>
       </table></div>
     </div>`;
 
@@ -104,8 +104,8 @@ async function setConfig(patch) {
 }
 
 async function delBallot(id, name) {
-  if (!confirm(`¿Borrar el voto de ${name}? No se puede deshacer.`)) return;
-  try { await post({ action: 'delete', voterId: id }); await load(); toast('Voto borrado'); }
+  if (!confirm(`¿Resetear el voto de ${name}? Se borra todo lo que votó y podrá votar de nuevo desde cero. No se puede deshacer.`)) return;
+  try { await post({ action: 'delete', voterId: id }); await load(); toast(`Voto de ${name} reseteado`); }
   catch (e) { toast(e.message); }
 }
 

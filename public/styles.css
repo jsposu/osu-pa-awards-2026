@@ -94,7 +94,8 @@ h1 em { font-style: normal; background: linear-gradient(90deg, var(--red), var(-
 
 .cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .cat { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; gap: 10px; transition: border-color .2s, transform .2s; }
-.cat.full { border-color: #35d49a55; }
+.cat.done { border-color: #35d49a55; }
+.cat.done .cat-head small { color: var(--ok); }
 .cat-head { display: flex; justify-content: space-between; gap: 8px; align-items: start; }
 .cat-head b { font-size: 16px; }
 .cat-head small { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -124,7 +125,7 @@ h1 em { font-style: normal; background: linear-gradient(90deg, var(--red), var(-
 .initials { display: grid; place-items: center; font-size: 10px; font-weight: 800; background: linear-gradient(135deg, var(--red), var(--blue)); color: #fff; }
 
 /* barra inferior */
-.dock { position: sticky; bottom: 0; z-index: 6; margin-top: 30px; padding: 14px 0 18px; background: linear-gradient(transparent, var(--bg) 30%); }
+.dock { position: sticky; bottom: 0; z-index: 6; margin-top: 30px; padding: 14px 0 18px; }
 .dock-inner { display: flex; align-items: center; gap: 14px; padding: 12px 14px 12px 20px; border-radius: 20px; background: #171b34ee; backdrop-filter: blur(10px); border: 1px solid var(--line); flex-wrap: wrap; }
 .progress { flex: 1; min-width: 180px; }
 .progress small { color: var(--muted); font-size: 13px; }
@@ -156,6 +157,8 @@ h1 em { font-style: normal; background: linear-gradient(90deg, var(--red), var(-
 .prow .rk { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .prow[disabled] { opacity: .35; cursor: default; }
 .prow.custom { border: 1px dashed var(--line); margin-top: 6px; }
+.sheet-foot { padding: 10px 14px; border-top: 1px solid var(--line); display: flex; justify-content: flex-end; }
+.sheet-foot:has(> [hidden]) { display: none; }
 .x { width: 34px; height: 34px; border-radius: 10px; background: var(--card); font-size: 18px; flex: none; }
 
 .toast { position: fixed; left: 50%; bottom: 100px; transform: translateX(-50%) translateY(20px); background: var(--text); color: var(--bg); padding: 12px 18px; border-radius: 12px; font-weight: 600; opacity: 0; transition: .25s; z-index: 30; pointer-events: none; }

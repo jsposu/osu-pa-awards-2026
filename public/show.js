@@ -17,7 +17,7 @@ function demoBallots() {
     voter: { id: v, username: `demo${v}` },
     picks: Object.fromEntries(ALL_CATS.filter(() => rnd() > .25).map(c => {
       const set = new Map();
-      while (set.size < 3) { const p = pick(); set.set(p.id, { id: p.id, name: p.name, ...(c.clips ? { clip: 'https://osu.ppy.sh/rankings/osu/performance?country=PA' } : {}) }); }
+      while (set.size < 3) { const p = pick(); set.set(p.id, { id: p.id, name: p.name, ...(c.clips ? { clip: c.linkKind === 'map' ? 'https://osu.ppy.sh/beatmapsets/1' : 'https://osu.ppy.sh/rankings/osu/performance?country=PA' } : {}) }); }
       return [c.id, [...set.values()]];
     })),
   }));
@@ -52,6 +52,14 @@ function clipEmbed(url) {
   if (h === 'twitch.tv' && (m = u.pathname.match(/\/clip\/([\w-]+)/))) return `https://clips.twitch.tv/embed?clip=${m[1]}&parent=${location.hostname}&autoplay=true`;
   if (h === 'medal.tv' && (m = u.pathname.match(/\/clips?\/([\w-]+)/))) return `https://medal.tv/clip/${m[1]}?autoplay=1`;
   return null;
+}
+
+// Portada del mapa a partir de un link de osu.ppy.sh/beatmapsets/ID
+function mapCover(url) {
+  let u; try { u = new URL(url); } catch { return null; }
+  if (!/(^|\.)ppy\.sh$/.test(u.hostname)) return null;
+  const m = u.pathname.match(/^\/(?:beatmapsets|s)\/(\d+)/);
+  return m ? `https://assets.ppy.sh/beatmaps/${m[1]}/covers/cover@2x.jpg` : null;
 }
 
 const keyOf = p => (p.id ? `u${p.id}` : `n:${p.name.toLowerCase()}`);
@@ -262,10 +270,14 @@ function applyStep(s, step, animate) {
       const on = step > n;
       box.classList.toggle('on', on);
       if (on && !box.dataset.ready) {
-        const emb = clipEmbed(s.clip);
-        const link = `<a href="${esc(s.clip)}" target="_blank" rel="noopener noreferrer">Abrir clip ↗</a>`;
-        box.innerHTML = `<div class="clip-inner"><div class="clip-title">🎬 El momento de ${esc(s.top[0].name)}</div>
-          ${emb ? `<div class="clip-frame"><iframe src="${esc(emb)}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe></div>` : `<p class="clip-url">${esc(s.clip)}</p>`}
+        const isMap = s.cat.linkKind === 'map';
+        const emb = isMap ? null : clipEmbed(s.clip);
+        const cover = isMap ? mapCover(s.clip) : null;
+        const link = `<a href="${esc(s.clip)}" target="_blank" rel="noopener noreferrer">${isMap ? 'Abrir mapa' : 'Abrir clip'} ↗</a>`;
+        box.innerHTML = `<div class="clip-inner"><div class="clip-title">${isMap ? '🗺️ El mapa de' : '🎬 El momento de'} ${esc(s.top[0].name)}</div>
+          ${emb ? `<div class="clip-frame"><iframe src="${esc(emb)}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe></div>`
+            : cover ? `<div class="clip-frame map"><img src="${esc(cover)}" alt="" onerror="this.parentNode.outerHTML='<p class=clip-url>${esc(s.clip).replace(/'/g, '&#39;')}</p>'"></div>`
+            : `<p class="clip-url">${esc(s.clip)}</p>`}
           ${link}</div>`;
         box.dataset.ready = '1';
       }

@@ -63,7 +63,7 @@ export const SECTIONS = [
     groups: [
       { name: 'Honorarios', cats: [
         c('Jugador Revelación', 'Nadie lo tenía en el radar y este año explotó.'),
-        { ...c('Mejor Momento del Año', 'El momento (play, torneo o clip) que más se recuerda de 2026. Puedes agregar el link del clip.'), clips: true },
+        { ...c('Mejor Momento del Año', 'El momento (play, torneo o clip) que más se recuerda de 2026. Puedes agregar el link del clip.'), clips: true, linkKind: 'clip', linkLabel: 'Link del clip (YouTube, Twitch, Medal…)' },
         c('Orgullo de Panamá', 'Quien mejor puso el nombre de Panamá en alto, en torneos, en el rank global o en la comunidad.'),
       ]},
     ],
@@ -73,7 +73,7 @@ export const SECTIONS = [
     groups: [
       { name: 'Community', cats: [
         c('Best Mentor', 'Quien más ayuda a otros a mejorar.'),
-        c('Best Mapper', 'Mejor creador de beatmaps.'),
+        { ...c('Mejor Mapa Panameño', 'El mejor beatmap hecho por un mapper panameño. Elige al mapper y pega el link del mapa.'), clips: true, linkKind: 'map', linkLabel: 'Link del mapa (osu.ppy.sh/beatmapsets/…)' },
       ]},
     ],
   },
@@ -85,6 +85,7 @@ export const SECTIONS = [
         c('Experto en Excusas', 'La tableta, el lag, el ping, el sueño: siempre hay una razón.'),
         c('Biggest Yapper', 'Quien más habla de osu!.'),
         c('Choke Machine', 'Quien acumula más chokes.'),
+        c('El Más Fantasma', 'Vendedor de humo: promete plays, torneos y mapas que nunca aparecen.'),
       ]},
     ],
   },
