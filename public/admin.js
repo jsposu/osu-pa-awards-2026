@@ -4,6 +4,54 @@ const $ = s => document.querySelector(s);
 const safeUrl = u => /^https:\/\//.test(u) ? u : '#';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 let data = null;
+let playRows = null; // filas en edición
+
+// las que pasó Osakari; se guardan cuando le da a Guardar
+const DEFAULT_PLAYS = [
+  { mod: 'NM', url: 'https://osu.ppy.sh/scores/6965069290' },
+  { mod: 'DT', url: 'https://osu.ppy.sh/scores/7594843660' },
+  { mod: 'HR', url: 'https://osu.ppy.sh/scores/7965290519' },
+  { mod: 'HD', url: 'https://osu.ppy.sh/scores/7594332779' },
+  { mod: 'EZ', url: 'https://osu.ppy.sh/scores/7091163285' },
+];
+
+function playsPanel() {
+  const saved = data.plays || [];
+  if (!playRows) playRows = saved.length ? saved.map(p => ({ mod: p.mod, url: `https://osu.ppy.sh/scores/${p.id}` })) : DEFAULT_PLAYS.map(p => ({ ...p }));
+  const info = new Map(saved.map(p => [p.id, p]));
+  const idOf = u => +(String(u).match(/(\d{6,13})\/?$/) || [])[1] || null;
+  return `<div class="panel" id="plays-panel">
+    <h2>PP plays por mod</h2>
+    <p style="color:var(--muted);margin:-6px 0 12px;font-size:13px">Salen al final de la presentación con el PP, el mapa y la replay de la persona. Pega el link del score (osu.ppy.sh/scores/…). ${saved.length ? '' : '<b style="color:var(--gold)">Todavía no están guardadas: revisa y dale a Guardar.</b>'}</p>
+    <div class="plays">${playRows.map((r, i) => {
+      const p = info.get(idOf(r.url)), sc = p?.score;
+      return `<div class="play-row" data-row="${i}">
+        <input class="in mod" data-f="mod" value="${esc(r.mod)}" maxlength="16" placeholder="Mod" aria-label="Mod">
+        <input class="in url" data-f="url" value="${esc(r.url)}" placeholder="https://osu.ppy.sh/scores/…" aria-label="Link del score">
+        <button class="btn" type="button" data-rmplay="${i}" title="Quitar">×</button>
+        ${sc ? `<div class="play-info">
+          <img src="${avatar(sc.user.id)}" alt=""><b>${esc(sc.user.username)}</b>
+          <span class="pp">${sc.pp != null ? Math.round(sc.pp) + 'pp' : '—'}</span>
+          <span>${esc(sc.artist)} - ${esc(sc.title)} [${esc(sc.version)}]</span>
+          <span class="muted">${sc.mods.length ? '+' + sc.mods.map(esc).join('') : 'NM'} · ${sc.acc != null ? (sc.acc * 100).toFixed(2) + '%' : ''} · ${sc.combo ?? '?'}x · ${sc.miss} miss · ${sc.hasReplay ? '🎬 replay' : 'sin replay'}</span>
+        </div>` : p?.error ? `<div class="play-info muted">${esc(p.error)}</div>` : ''}
+      </div>`;
+    }).join('')}</div>
+    <div class="controls" style="margin:12px 0 0">
+      <button class="btn" type="button" id="addplay">+ Agregar play</button>
+      <button class="btn primary" type="button" id="saveplays">Guardar plays</button>
+    </div>
+  </div>`;
+}
+
+async function savePlays() {
+  const btn = $('#saveplays');
+  btn.disabled = true; btn.textContent = 'Guardando… (consultando osu!)';
+  try {
+    const d = await post({ action: 'plays', plays: playRows });
+    data.plays = d.plays; playRows = null; render(); toast('Plays guardadas');
+  } catch (e) { toast(e.message); btn.disabled = false; btn.textContent = 'Guardar plays'; }
+}
 
 function toast(msg) {
   const t = $('#toast'); t.textContent = msg; t.classList.add('show');
@@ -49,6 +97,8 @@ function render() {
       <button class="btn" id="json">Descargar JSON</button>
     </div>
 
+    ${playsPanel()}
+
     <div class="panel">
       <h2>Resultados por categoría</h2>
       <p style="color:var(--muted);margin:-6px 0 12px;font-size:13px">Puntos: 1ª opción 3 · 2ª 2 · 3ª 1. Empates: gana quien tenga más 1ª opciones, luego más votos.</p>
@@ -87,6 +137,14 @@ function render() {
   $('#open').onchange = e => setConfig({ open: e.target.checked });
   $('#pa').onchange = e => setConfig({ onlyPanama: e.target.checked });
   $('#refresh').onclick = () => load().then(() => toast('Actualizado'));
+  const pp = $('#plays-panel');
+  pp.addEventListener('input', e => { const row = e.target.closest('[data-row]'); if (row && e.target.dataset.f) playRows[+row.dataset.row][e.target.dataset.f] = e.target.value; });
+  pp.addEventListener('click', e => {
+    const rm = e.target.closest('[data-rmplay]');
+    if (rm) { playRows.splice(+rm.dataset.rmplay, 1); render(); }
+  });
+  $('#addplay').onclick = () => { if (playRows.length < 12) { playRows.push({ mod: '', url: '' }); render(); } };
+  $('#saveplays').onclick = savePlays;
   $('#csv').onclick = downloadCSV;
   $('#json').onclick = () => download('votos-pa-awards-2026.json', JSON.stringify(data, null, 2), 'application/json');
   document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => delBallot(+b.dataset.del, b.dataset.name));

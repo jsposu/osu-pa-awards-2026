@@ -13,6 +13,12 @@ const DEMO_MAPS = [
   { map: 39804, title: 'FREEDOM DiVE', artist: 'xi', mapper: 'Nakagawa-Kanon' },
   { map: 41823, title: 'The Big Black', artist: 'The Quick Brown Fox', mapper: 'Blue Dragon' },
 ];
+const demoScore = (pp, mods, user, m, acc, combo, miss) => ({ id: 0, pp, mods, acc, combo, miss, rank: miss ? 'A' : 'S', user, map: m.map, title: m.title, artist: m.artist, mapper: m.mapper, version: m.version, stars: m.stars, hasReplay: false });
+const DEMO_PLAYS = [
+  { mod: 'NM', id: 1, score: demoScore(512.4, [], { id: 18962732, username: 'Sirny' }, { map: 39804, title: 'FREEDOM DiVE', artist: 'xi', mapper: 'Nakagawa-Kanon', version: 'FOUR DIMENSIONS', stars: 7.6 }, .9812, 2385, 1) },
+  { mod: 'DT', id: 2, score: demoScore(640.8, ['HD', 'DT'], { id: 16535905, username: 'Osakari' }, { map: 1, title: 'DISCO★PRINCE', artist: 'Kenji Ninuma', mapper: 'peppy', version: 'Normal', stars: 2.4 }, .9934, 314, 0) },
+  { mod: 'HR', id: 3, score: demoScore(455.1, ['HR'], { id: 17545095, username: 'Neocraft' }, { map: 41823, title: 'The Big Black', artist: 'The Quick Brown Fox', mapper: 'Blue Dragon', version: "WHO'S AFRAID OF THE BIG BLACK", stars: 6.4 }, .9701, 1337, 3) },
+];
 function demoBallots() {
   // votos de ejemplo: favorece a los jugadores con mejor rank
   let seed = 7;
@@ -34,7 +40,7 @@ function demoBallots() {
 }
 
 async function loadData() {
-  if (DEMO) { const ballots = demoBallots(); return { ballots, results: tally(ballots) }; }
+  if (DEMO) { const ballots = demoBallots(); return { ballots, results: tally(ballots), plays: DEMO_PLAYS }; }
   const res = await fetch('/api/admin').catch(() => null);
   if (!res) throw { gate: 'offline' };
   if (!res.ok) throw { gate: 'auth' };
@@ -134,7 +140,7 @@ function tick() {
 }
 
 // ---------- construir diapositivas ----------
-function buildSlides({ ballots, results }) {
+function buildSlides({ ballots, results, plays = [] }) {
   const slides = [];
   const catsWithVotes = ALL_CATS.filter(c => results[c.id]?.length);
   slides.push({ kind: 'intro', label: 'Inicio', steps: 0, voters: ballots.length, cats: catsWithVotes.length });
@@ -168,6 +174,11 @@ function buildSlides({ ballots, results }) {
     slides.push({ kind: 'board', label: 'Más premiados', steps: board.length, board });
     slides.push({ kind: 'mvp', label: 'MVP', steps: 1, p: board[0] });
   }
+  const okPlays = plays.filter(p => p.score);
+  if (okPlays.length) {
+    slides.push({ kind: 'section', label: 'PP Plays', steps: 0, sec: { name: 'PP Plays', sub: 'Las plays con más PP del año en cada mod.' }, num: SECTIONS.length + 1, count: okPlays.length, extra: true });
+    okPlays.forEach(p => slides.push({ kind: 'play', label: `PP play ${p.mod}`, steps: 1, play: p, sc: p.score }));
+  }
   slides.push({ kind: 'outro', label: 'Gracias', steps: 0, voters: ballots.length });
   return slides;
 }
@@ -184,11 +195,11 @@ const R = {
 
   section: s => `<div class="slide section-slide">
     <div class="sec-num">0${s.num}</div>
-    <div class="eyebrow rise">Sección ${s.num} de ${SECTIONS.length}</div>
+    <div class="eyebrow rise">${s.extra ? 'Bonus' : `Sección ${s.num} de ${SECTIONS.length}`}</div>
     <div class="title rise" style="animation-delay:.15s">${esc(s.sec.name)}</div>
     <div class="stripe"></div>
     <p class="sub rise" style="animation-delay:.35s">${esc(s.sec.sub)}</p>
-    <div class="chips rise" style="animation-delay:.5s"><span class="chip"><b>${s.count}</b> premios</span></div></div>`,
+    <div class="chips rise" style="animation-delay:.5s"><span class="chip"><b>${s.count}</b> ${s.extra ? 'plays' : 'premios'}</span></div></div>`,
 
   cat: s => {
     const n = s.top.length;
@@ -245,6 +256,26 @@ const R = {
       </div>`).join('')}
     </div></div>`,
 
+  play: s => {
+    const sc = s.sc, mods = sc.mods.length ? sc.mods.map(esc).join('') : 'NM';
+    return `<div class="slide">
+    <div class="map-full on play-full" id="play-full" style="--cover:url('${mapCover(sc.map)}')">
+      <canvas class="map-play"></canvas>
+      <div class="play-tag"><span class="mod-badge">${esc(s.play.mod)}</span>La play con más PP${s.play.mod.toUpperCase() === 'NM' ? ' sin mods' : ` con ${esc(s.play.mod)}`}</div>
+      <div class="map-full-inner play-box">
+        <div class="map-big">${esc(sc.title)}</div>
+        <div class="map-sub">${esc(sc.artist)} · [${esc(sc.version)}]${sc.stars ? ` · ★${(+sc.stars).toFixed(2)}` : ''}</div>
+        <div class="map-sub">mapeado por <b>${esc(sc.mapper)}</b> · +${mods}</div>
+        <div class="play-who">
+          ${face({ id: sc.user.id, name: sc.user.username }, 'av')}
+          <div><b>${esc(sc.user.username)}</b><small>${sc.acc != null ? (sc.acc * 100).toFixed(2) + '%' : ''} · ${sc.combo ?? '?'}x · ${sc.miss ? sc.miss + ' miss' : 'FC'}${sc.rank ? ' · ' + esc(sc.rank) : ''}</small></div>
+        </div>
+      </div>
+      <div class="pp-big"><b data-count="${Math.round(sc.pp || 0)}">???</b><small>pp</small></div>
+      <div class="replay-tag" id="replay-tag"></div>
+    </div></div>`;
+  },
+
   mvp: s => `<div class="slide mvp">
     <div class="eyebrow rise">${flag}&nbsp; MVP de los osu! Panamá Awards 2026</div>
     <div class="spot p1 mvp-spot" data-place="1" style="max-width:640px;margin:2vh auto 0">
@@ -291,12 +322,34 @@ function loadBeatmap(set) {
     .catch(() => null));
   return beatmaps.get(set);
 }
-let play = null, playClock = 0;
+const cacheFetch = new Map();
+function cached(key, fn) { if (!cacheFetch.has(key)) cacheFetch.set(key, fn().catch(() => null)); return cacheFetch.get(key); }
+// .osu exacto de una play (en la demo, la top diff del set) con sus mods aplicados
+const loadPlayMap = p => cached(`osu:${p.id}:${p.score.mods}`, () =>
+  fetch(DEMO ? `/api/osu?set=${p.score.map}` : `/api/osu?score=${p.id}`).then(r => (r.ok ? r.text() : null)).then(t => (t ? parseOsu(t, p.score.mods) : null)));
+const loadReplay = p => cached(`replay:${p.id}`, () =>
+  DEMO || !p.score.hasReplay ? Promise.resolve(null) : fetch(`/api/replay?score=${p.id}`).then(r => (r.ok ? r.json() : null)));
+const rateOf = mods => (mods.includes('DT') || mods.includes('NC') ? 1.5 : mods.includes('HT') || mods.includes('DC') ? 0.75 : 1);
+
+let play = null, playClock = 0, playRate = 1;
 function stopPlay() { play?.stop(); play = null; }
 // tiempo del mapa: sigue a la canción si está sonando; si no, un reloj propio de 10 s en bucle
 function mapTime(set, bm) {
   if (!music.paused && music.src.endsWith(`/${set}.mp3`) && music.currentTime > 0) return bm.previewTime + music.currentTime * 1000;
-  return bm.previewTime + ((performance.now() - playClock) % PREVIEW_MS);
+  return bm.previewTime + (((performance.now() - playClock) * playRate) % PREVIEW_MS);
+}
+function startScorePlay(full, p) {
+  stopPlay();
+  playClock = performance.now();
+  playRate = rateOf(p.score.mods);
+  playMusic(p.score.map, playRate);
+  Promise.all([loadPlayMap(p), loadReplay(p)]).then(([bm, rep]) => {
+    const canvas = full.querySelector('canvas.map-play');
+    if (!bm || !canvas?.isConnected) return;
+    full.classList.add('playing');
+    $('#replay-tag').textContent = rep?.frames?.length ? '🎬 Replay de ' + p.score.user.username : '🤖 Vista en Auto (sin replay)';
+    play = startAutoplay(canvas, bm, () => mapTime(p.score.map, bm), { hidden: p.score.mods.includes('HD'), frames: rep?.frames });
+  });
 }
 function startPlay(full, set) {
   stopPlay();
@@ -429,6 +482,13 @@ function applyStep(s, step, animate) {
     stage.querySelectorAll('.row').forEach(el => el.classList.toggle('shown', step >= n - +el.dataset.row));
     if (animate && step > 0) { step === n ? (sfx.win(), confetti(120)) : sfx.hit(); }
   }
+  if (s.kind === 'play') {
+    const full = $('#play-full');
+    full.classList.toggle('revealed', step >= 1);
+    if (step < 1) full.querySelector('[data-count]').textContent = '???';
+    else if (animate) { countUp(full.querySelector('.pp-big'), 150); sfx.win(); setTimeout(() => confetti(220), 400); }
+    else { const b = full.querySelector('[data-count]'); b.textContent = b.dataset.count; }
+  }
   if (s.kind === 'mvp') {
     stage.querySelector('.mvp-spot').classList.toggle('shown', step >= 1);
     if (animate && step >= 1) {
@@ -444,12 +504,13 @@ function applyStep(s, step, animate) {
 const music = new Audio();
 music.loop = true;
 let fade;
-function playMusic(id) {
+function playMusic(id, rate = 1) {
   if (!soundOn) return;
   const src = mapPreview(id);
-  if (music.src === src && !music.paused) return;
+  if (music.src === src && !music.paused && music.playbackRate === rate) return;
   clearInterval(fade);
   music.src = src;
+  music.defaultPlaybackRate = music.playbackRate = rate;
   music.volume = 0;
   music.play().catch(() => {});
   fade = setInterval(() => { music.volume = Math.min(.55, music.volume + .05); if (music.volume >= .55) clearInterval(fade); }, 60);
@@ -470,11 +531,14 @@ function show(i, st, { animate = true, back = false } = {}) {
   cur = Math.max(0, Math.min(slides.length - 1, i));
   const s = slides[cur];
   step = Math.max(0, Math.min(s.steps, st));
-  if (!s.isMap) stopMusic();
+  if (!s.isMap && s.kind !== 'play') stopMusic();
   lastMapStep = -1;
   stopPlay();
   if (s.isMap) s.top.forEach(p => loadBeatmap(p.map));
+  // precarga la play actual y la siguiente
+  [s, slides[cur + 1]].forEach(x => { if (x?.kind === 'play') { loadPlayMap(x.play); loadReplay(x.play); } });
   stage.innerHTML = R[s.kind](s);
+  if (s.kind === 'play') startScorePlay($('#play-full'), s.play);
   const el = stage.firstElementChild;
   if (back) el.classList.add('back');
   if (!animate) el.classList.add('instant');
@@ -549,7 +613,7 @@ function bindControls() {
 function toggleSound() {
   soundOn = !soundOn;
   localStorage.setItem('pa-show-sound', soundOn ? 'on' : 'off');
-  if (soundOn) { sfx.hit(); applyStep(slides[cur], step, false); } else { clearInterval(fade); music.pause(); }
+  if (soundOn) { sfx.hit(); applyStep(slides[cur], step, false); if (slides[cur].kind === 'play') playMusic(slides[cur].sc.map, playRate); } else { clearInterval(fade); music.pause(); }
   updateHud();
 }
 

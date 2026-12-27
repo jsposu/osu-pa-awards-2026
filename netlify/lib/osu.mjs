@@ -21,13 +21,13 @@ async function appToken() {
   return token;
 }
 
-async function api(path) {
+export async function api(path, { raw = false } = {}) {
   const res = await fetch(`https://osu.ppy.sh/api/v2${path}`, {
-    headers: { authorization: `Bearer ${await appToken()}`, accept: 'application/json' },
+    headers: { authorization: `Bearer ${await appToken()}`, accept: raw ? '*/*' : 'application/json', 'x-api-version': '20240529' },
   });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`osu! api ${res.status}`);
-  return res.json();
+  return raw ? new Uint8Array(await res.arrayBuffer()) : res.json();
 }
 
 const cache = () => getStore({ name: 'pa-awards-2026-maps', consistency: 'strong' });
@@ -75,10 +75,15 @@ export async function osuFile(set) {
     await store.setJSON(`s/${set}`, meta);
   }
   if (!meta.diff) return null;
-  const key = `osu/${meta.diff}`;
+  return osuFileById(meta.diff);
+}
+
+export async function osuFileById(diff) {
+  const store = cache();
+  const key = `osu/${diff}`;
   const hit = await store.get(key);
   if (hit) return hit;
-  const res = await fetch(`https://osu.ppy.sh/osu/${meta.diff}`);
+  const res = await fetch(`https://osu.ppy.sh/osu/${diff}`);
   if (!res.ok) return null;
   const text = await res.text();
   if (!text.startsWith('osu file format') || text.length > 3e6) return null;

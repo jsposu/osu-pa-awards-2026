@@ -1,5 +1,6 @@
 import { json, getSession, isAdmin, tally } from '../lib/core.mjs';
 import { getConfig, setConfig, allBallots, deleteBallot } from '../lib/store.mjs';
+import { parseScoreLink, cleanLabel, savePlays, resolvedPlays, getScore, MAX_PLAYS } from '../lib/plays.mjs';
 
 export default async req => {
   const s = getSession(req);
@@ -18,12 +19,30 @@ export default async req => {
       await deleteBallot(body.voterId);
       return json({ ok: true });
     }
+    if (body.action === 'plays' && Array.isArray(body.plays)) {
+      // [{ mod, url }] -> se valida cada link contra osu!
+      const list = [], errors = [];
+      for (const [i, p] of body.plays.slice(0, MAX_PLAYS).entries()) {
+        const mod = cleanLabel(p?.mod), id = parseScoreLink(p?.url);
+        if (!mod && !p?.url) continue;
+        if (!mod) { errors.push(`Fila ${i + 1}: falta el mod`); continue; }
+        if (!id) { errors.push(`${mod}: el link no es de un score de osu! (osu.ppy.sh/scores/…)`); continue; }
+        try {
+          const sc = await getScore(id);
+          if (!sc) { errors.push(`${mod}: ese score no existe`); continue; }
+        } catch { errors.push(`${mod}: osu! no respondió, intenta otra vez`); continue; }
+        list.push({ mod, id });
+      }
+      if (errors.length) return json({ error: errors.join(' · ') }, 400);
+      await savePlays(list);
+      return json({ plays: await resolvedPlays() });
+    }
     return json({ error: 'Acción desconocida' }, 400);
   }
 
   const ballots = await allBallots();
   ballots.sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
-  return json({ config: await getConfig(), ballots, results: tally(ballots) });
+  return json({ config: await getConfig(), ballots, results: tally(ballots), plays: await resolvedPlays() });
 };
 
 export const config = { path: '/api/admin' };

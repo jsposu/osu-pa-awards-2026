@@ -4,7 +4,8 @@
 const DEFAULT_COLORS = ['#ff6b9d', '#66ccff', '#ffcc4d', '#88e07a'];
 
 // ---------- lectura del .osu ----------
-export function parseOsu(text) {
+// mods: ['HR', 'DT', …] (cambian tamaño, approach y, con HR, voltean el mapa)
+export function parseOsu(text, mods = []) {
   const sec = {};
   let cur = null;
   for (const raw of text.split(/\r?\n/)) {
@@ -21,9 +22,12 @@ export function parseOsu(text) {
   const gen = kv('General'), dif = kv('Difficulty');
   if (gen.Mode && gen.Mode !== '0') return null; // solo osu!standard
 
-  const CS = num(dif.CircleSize, 4);
+  const has = m => mods.includes(m);
+  const csMul = has('HR') ? 1.3 : has('EZ') ? 0.5 : 1, arMul = has('HR') ? 1.4 : has('EZ') ? 0.5 : 1;
+  const flip = has('HR');
+  const CS = Math.min(10, num(dif.CircleSize, 4) * csMul);
   const OD = num(dif.OverallDifficulty, 5);
-  const AR = num(dif.ApproachRate, OD);
+  const AR = Math.min(10, num(dif.ApproachRate, OD) * arMul);
   const SM = num(dif.SliderMultiplier, 1.4);
   const preempt = AR < 5 ? 1200 + 600 * (5 - AR) / 5 : 1200 - 750 * (AR - 5) / 5;
 
@@ -51,7 +55,7 @@ export function parseOsu(text) {
   let combo = -1, number = 0;
   for (const l of sec.HitObjects || []) {
     const p = l.split(',');
-    const x = +p[0], y = +p[1], time = +p[2], type = +p[3];
+    const x = +p[0], y = flip ? 384 - +p[1] : +p[1], time = +p[2], type = +p[3];
     if (![x, y, time, type].every(Number.isFinite)) continue;
     const isSpinner = type & 8, isSlider = type & 2;
     if ((type & 4) || objects.length === 0 || isSpinner) { combo += 1 + ((type >> 4) & 7); number = 0; }
@@ -59,7 +63,7 @@ export function parseOsu(text) {
     const o = { x, y, time, end: time, combo, number, kind: 'circle' };
     if (isSlider && p[5]) {
       const [ctype, ...pts] = p[5].split('|');
-      const ctrl = [{ x, y }, ...pts.map(s => { const [a, b] = s.split(':').map(Number); return { x: a, y: b }; })];
+      const ctrl = [{ x, y }, ...pts.map(s => { const [a, b] = s.split(':').map(Number); return { x: a, y: flip ? 384 - b : b }; })];
       const slides = Math.max(1, +p[6] || 1);
       const length = Math.max(1, +p[7] || 0);
       const { bl, sv } = timingAt(time);
@@ -195,7 +199,17 @@ function sliderPos(o, t) {
 }
 
 // ---------- dibujo ----------
-export function startAutoplay(canvas, map, getTime) {
+// opts.hidden: mod HD · opts.frames: replay [[t, x, y, teclas], …] (si no hay, cursor en Auto)
+export function startAutoplay(canvas, map, getTime, opts = {}) {
+  const hidden = !!opts.hidden, frames = opts.frames?.length ? opts.frames : null;
+  let fi = 0;
+  function replayAt(t) {
+    while (fi > 0 && frames[fi][0] > t) fi--;
+    while (fi < frames.length - 1 && frames[fi + 1][0] <= t) fi++;
+    const a = frames[fi], b = frames[fi + 1] || a;
+    const k = b[0] > a[0] ? Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0]))) : 0;
+    return { x: a[1] + (b[1] - a[1]) * k, y: a[2] + (b[2] - a[2]) * k, keys: a[3] };
+  }
   const ctx = canvas.getContext('2d');
   const { objects, preempt, radius: R, colors } = map;
   const fadeIn = Math.min(400, preempt * 2 / 3);
@@ -249,7 +263,20 @@ export function startAutoplay(canvas, map, getTime) {
     for (let i = vis.length - 1; i >= 0; i--) drawObject(vis[i], t);
 
     // cursor con estela
-    const c = cursorAt(t);
+    const c = frames ? replayAt(t) : cursorAt(t);
+    if (frames) {
+      // teclas K1 / K2 de la replay
+      const k1 = c.keys & 5, k2 = c.keys & 10;
+      [[k1, 'K1', 180], [k2, 'K2', 226]].forEach(([on, label, y]) => {
+        ctx.globalAlpha = on ? 1 : 0.45;
+        ctx.fillStyle = on ? '#ffcc4d' : '#ffffff22';
+        ctx.fillRect(536, y, 40, 38);
+        ctx.fillStyle = on ? '#1b0612' : '#fff';
+        ctx.font = '800 15px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(label, 556, y + 20);
+      });
+      ctx.globalAlpha = 1;
+    }
     trail.push({ x: c.x, y: c.y });
     if (trail.length > 10) trail.shift();
     trail.forEach((p, i) => {
@@ -289,7 +316,7 @@ export function startAutoplay(canvas, map, getTime) {
       return;
     }
     if (o.kind === 'slider') {
-      ctx.globalAlpha = appear * fadeOut * 0.95;
+      ctx.globalAlpha = appear * fadeOut * 0.95 * (hidden ? Math.max(0, 1 - (t - (o.time - preempt * 0.6)) / Math.max(1, o.end - o.time + preempt * 0.6)) : 1);
       const pts = o.path.list;
       ctx.beginPath(); ctx.moveTo(pts[0].x, pts[0].y);
       for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
@@ -315,6 +342,14 @@ export function startAutoplay(canvas, map, getTime) {
     }
     // círculo (o cabeza del slider)
     if (t < o.time) {
+      if (hidden) {
+        // HD: aparece y se desvanece antes del golpe, sin approach circle
+        const fin = (t - (o.time - preempt)) / (preempt * 0.4), fout = 1 - (t - (o.time - preempt * 0.6)) / (preempt * 0.3);
+        ctx.globalAlpha = Math.max(0, Math.min(1, fin, fout));
+        if (ctx.globalAlpha > 0) circle(o.x, o.y, color, o.number);
+        ctx.globalAlpha = 1;
+        return;
+      }
       ctx.globalAlpha = appear;
       circle(o.x, o.y, color, o.number);
       const k = (o.time - t) / preempt;

@@ -146,6 +146,23 @@ button, a { font: inherit; color: inherit; }
 .map-full.p1 .map-place { color: var(--gold); }
 @keyframes mapIn { from { opacity: 0; transform: scale(1.06); } to { opacity: 1; transform: none; } }
 .spot.landed .card { transition: none; animation: none !important; }
+/* PP plays */
+.play-full { cursor: pointer; }
+.play-tag { position: absolute; top: max(8vh, 62px); left: 3vw; display: flex; align-items: center; gap: 12px; font-size: clamp(14px, 1.5vw, 22px); font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--pink); z-index: 2; }
+.mod-badge { padding: 6px 14px; border-radius: 10px; background: var(--gold); color: #1b0612; letter-spacing: .04em; font-size: 1.2em; }
+.play-full .play-box { position: absolute; left: 3vw; bottom: 3vh; align-items: flex-start; text-align: left; gap: .7vh; max-width: min(50vw, 680px); padding: 16px 20px; border-radius: 18px; background: #070815b8; backdrop-filter: blur(6px); z-index: 2; }
+.play-full .map-big { font-size: clamp(22px, 3vw, 46px); }
+.play-full .map-sub { font-size: clamp(13px, 1.2vw, 18px); }
+.play-who { display: flex; align-items: center; gap: 12px; margin-top: 6px; opacity: 0; transform: translateY(10px); transition: .6s .2s; }
+.play-who .av { width: 54px; height: 54px; border-radius: 50%; object-fit: cover; border: 3px solid var(--gold); }
+.play-who b { display: block; font-size: clamp(18px, 2vw, 30px); color: var(--gold); }
+.play-who small { color: #ffffffcc; font-size: clamp(12px, 1.1vw, 16px); }
+.pp-big { position: absolute; right: 4vw; bottom: max(14vh, 100px); z-index: 2; font-weight: 900; font-size: clamp(56px, 9vw, 150px); line-height: 1; color: #ffffff55; text-shadow: 0 6px 40px #000c; font-variant-numeric: tabular-nums; transition: color .5s; }
+.pp-big small { font-size: .38em; margin-left: .1em; }
+.play-full.revealed .pp-big { color: var(--gold); text-shadow: 0 0 40px #ffcc4d88, 0 6px 40px #000c; }
+.play-full.revealed .play-who { opacity: 1; transform: none; }
+.replay-tag { position: absolute; top: max(8vh, 62px); right: 3vw; font-size: 13px; color: #ffffffbb; z-index: 2; background: #07081599; padding: 6px 12px; border-radius: 999px; }
+.replay-tag:empty { display: none; }
 .spot.landed .judgement { animation: none; opacity: 1; transform: none; }
 .map-big { font-size: clamp(36px, 6.4vw, 110px); font-weight: 900; line-height: 1; letter-spacing: -.02em; text-shadow: 0 6px 40px #000c; animation: rise .8s ease; }
 .map-sub { font-size: clamp(16px, 2vw, 30px); color: #ffffffcc; }
