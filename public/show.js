@@ -155,7 +155,10 @@ function buildSlides({ ballots, results, plays = [] }) {
       const clip = cat.clips ? top[0].clips?.[0]?.url : null;
       const notes = cat.notes ? (top[0].notes || []).slice(0, 3) : [];
       const isMap = cat.kind === 'map';
-      slides.push({ kind: 'cat', label: cat.name, steps: isMap ? top.length * 2 : top.length + (clip || notes.length ? 1 : 0), sec, cat, top, tie, clip, notes, isMap });
+      // Mejor Momento: comentarios y clip de cada uno del top 3
+      const moments = cat.clips && cat.notes ? top.map((p, i) => ({ p, place: i + 1, notes: [...new Set((p.notes || []).map(n => n.trim()).filter(Boolean))], clip: p.clips?.[0]?.url || null })) : null;
+      const hasMoments = moments?.some(m => m.notes.length || m.clip);
+      slides.push({ kind: 'cat', label: cat.name, steps: isMap ? top.length * 2 : top.length + (clip || notes.length || hasMoments ? 1 : 0), sec, cat, top, tie, clip, notes, isMap, moments: hasMoments ? moments : null });
     }
     slides.push({ kind: 'summary', label: `Resumen ${sec.name}`, steps: 0, sec, items: cats.map(c => ({ cat: c, w: results[c.id][0] })) });
   });
@@ -169,7 +172,9 @@ function buildSlides({ ballots, results, plays = [] }) {
     row.wins++; row.pts += w.points; row.cats.push(c.name);
     wins.set(k, row);
   }
-  const board = [...wins.values()].sort((a, b) => b.wins - a.wins || b.pts - a.pts).slice(0, 5);
+  const allWins = [...wins.values()].sort((a, b) => b.wins - a.wins || b.pts - a.pts);
+  fullData = { results, wins: allWins };
+  const board = allWins.slice(0, 5);
   if (board.length) {
     slides.push({ kind: 'board', label: 'Más premiados', steps: board.length, board });
     slides.push({ kind: 'mvp', label: 'MVP', steps: 1, p: board[0] });
@@ -233,7 +238,7 @@ const R = {
           </div>`; }).join('')}
       </div>
       <div class="drum" id="drum"></div>
-      ${s.clip || s.notes?.length ? `<div class="clip-box" id="clip-box"></div>` : ''}
+      ${s.clip || s.notes?.length || s.moments ? `<div class="clip-box" id="clip-box"></div>` : ''}
       ${s.isMap ? `<div class="map-full" id="map-full"></div>` : ''}</div>`;
   },
 
@@ -254,7 +259,8 @@ const R = {
         <div class="who"><b>${esc(p.name)}</b><small>${p.cats.slice(0, 5).map(esc).join(' · ')}${p.cats.length > 5 ? ' …' : ''}</small></div>
         <span class="wins">${p.wins}<small>${p.wins === 1 ? 'premio' : 'premios'}</small></span>
       </div>`).join('')}
-    </div></div>`,
+    </div>
+    <button class="full-btn rise" id="full-board" style="animation-delay:.3s">📊 Ver leaderboard completo</button></div>`,
 
   play: s => {
     const sc = s.sc, mods = sc.mods.length ? sc.mods.map(esc).join('') : 'NM';
@@ -295,6 +301,47 @@ const R = {
     <div class="title rise" style="animation-delay:.15s">¡Gracias, <em>Panamá!</em></div>
     <p class="sub rise" style="animation-delay:.3s">${s.voters} jugadores votaron en los osu! Panamá Awards 2026. Nos vemos el próximo año.</p></div>`,
 };
+
+// ---------- Mejor Momento: el top 3 con sus comentarios ----------
+function momentsHtml(s) {
+  const labels = ['1º', '2º', '3º'];
+  const win = s.moments[0];
+  const emb = win.clip && clipEmbed(win.clip);
+  const media = emb ? `<div class="clip-frame compact"><iframe src="${esc(emb)}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe></div>` : '';
+  const cols = s.moments.map((m, i) => `
+    <div class="moment p${m.place}" style="animation-delay:${.15 + i * .2}s">
+      <div class="m-head"><span class="m-place">${labels[i]}</span>${face(m.p, 'm-av')}<b>${esc(m.p.name)}</b></div>
+      ${m.notes.length ? m.notes.map(n => `<blockquote>“${esc(n)}”</blockquote>`).join('') : `<p class="m-empty">${m.clip ? 'Sin comentario, pero hay clip 👇' : 'Sin comentario'}</p>`}
+      ${m.clip && !(i === 0 && emb) ? `<a href="${esc(m.clip)}" target="_blank" rel="noopener noreferrer">🎬 Abrir clip ↗</a>` : ''}
+    </div>`).join('');
+  return `<div class="clip-inner wide"><div class="clip-title">🎬 Los mejores momentos del top ${s.moments.length}</div>${media}<div class="moments n${s.moments.length}">${cols}</div></div>`;
+}
+
+// ---------- leaderboard completo de todas las categorías ----------
+let fullData = null;
+function toggleFull(force) {
+  const el = $('#fullboard');
+  const open = force ?? el.hidden;
+  el.hidden = !open;
+  if (!open || !fullData) return;
+  const { results, wins } = fullData;
+  const row = (p, i, extra) => `<tr class="${i === 0 ? 'gold' : i === 1 ? 'silver' : i === 2 ? 'bronze' : ''}"><td class="fp">${i + 1}</td><td class="fn">${face(p, 'f-av')}<span>${esc(p.title || p.name)}${p.mapper ? ` <small>· ${esc(p.mapper)}</small>` : ''}</span></td>${extra}</tr>`;
+  const cats = SECTIONS.map(sec => {
+    const list = sec.groups.flatMap(g => g.cats).filter(c => results[c.id]?.length);
+    if (!list.length) return '';
+    return `<h3>${esc(sec.name)}</h3><div class="fb-cols">${list.map(c => `
+      <div class="fb-card"><div class="fb-cat">${esc(c.name)}<small>${results[c.id].length} nominados</small></div>
+        <table><thead><tr><th>#</th><th></th><th>pts</th><th>votos</th><th>1ª</th></tr></thead><tbody>
+        ${results[c.id].map((p, i) => row(p, i, `<td class="pts">${p.points}</td><td>${p.votes}</td><td>${p.firsts}</td>`)).join('')}
+        </tbody></table></div>`).join('')}</div>`;
+  }).join('');
+  el.innerHTML = `<div class="fb-head"><h2>📊 Leaderboard completo</h2><button id="fb-close">✕ Cerrar <small>(Esc)</small></button></div>
+    ${wins.length ? `<h3>Más premiados</h3><div class="fb-card fb-wins"><table><thead><tr><th>#</th><th></th><th>premios</th><th>pts</th><th>categorías</th></tr></thead><tbody>
+      ${wins.map((p, i) => row(p, i, `<td class="pts">${p.wins}</td><td>${p.pts}</td><td class="fc">${p.cats.map(esc).join(' · ')}</td>`)).join('')}
+    </tbody></table></div>` : ''}
+    ${cats}`;
+  el.scrollTop = 0;
+}
 
 // ---------- aplicar paso (revelaciones) ----------
 // los puntos de la carta suben de 0 al total
@@ -459,6 +506,7 @@ function applyStep(s, step, animate) {
     if (box) {
       const on = step > n;
       box.classList.toggle('on', on);
+      if (on && !box.dataset.ready && s.moments) { box.innerHTML = momentsHtml(s); box.dataset.ready = '1'; }
       if (on && !box.dataset.ready) {
         const isMap = s.cat.linkKind === 'map';
         let media = '', link = '';
@@ -591,6 +639,7 @@ function fullscreen() {
 function bindControls() {
   document.addEventListener('keydown', e => {
     if (e.target.closest?.('input')) return;
+    if (!$('#fullboard').hidden) { if (e.key === 'Escape' || e.key.toLowerCase() === 'l') toggleFull(false); return; }
     if (!$('#overview').hidden && e.key === 'Escape') return toggleOverview(false);
     if (['ArrowRight', ' ', 'PageDown', 'Enter'].includes(e.key)) { e.preventDefault(); next(); }
     else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); prev(); }
@@ -599,13 +648,19 @@ function bindControls() {
     else if (e.key.toLowerCase() === 'f') fullscreen();
     else if (e.key.toLowerCase() === 'g') toggleOverview();
     else if (e.key.toLowerCase() === 's') toggleSound();
+    else if (e.key.toLowerCase() === 'l') toggleFull(true);
   });
-  stage.addEventListener('click', e => { if (!e.target.closest('.clip-inner a, .clip-frame, .map-full-inner a, .play-video')) next(); });
+  stage.addEventListener('click', e => {
+    if (e.target.closest('#full-board')) return toggleFull(true);
+    if (!e.target.closest('.clip-inner a, .clip-frame, .map-full-inner a, .play-video')) next();
+  });
+  $('#fullboard').addEventListener('click', e => { if (e.target.closest('#fb-close')) toggleFull(false); });
   stage.addEventListener('contextmenu', e => { e.preventDefault(); prev(); });
   $('#b-next').onclick = next;
   $('#b-prev').onclick = prev;
   $('#b-full').onclick = fullscreen;
   $('#b-grid').onclick = () => toggleOverview();
+  $('#b-board').onclick = () => toggleFull(true);
   $('#b-sound').onclick = toggleSound;
   $('#overview').addEventListener('click', e => {
     const b = e.target.closest('[data-go]');
