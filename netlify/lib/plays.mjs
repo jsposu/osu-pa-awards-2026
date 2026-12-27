@@ -20,6 +20,22 @@ export function parseScoreLink(v) {
 
 export const cleanLabel = v => String(v ?? '').replace(/[\u0000-\u001f<>"'`]/g, '').trim().slice(0, 16);
 
+// Links de página (o!rdr y similares): saca el video directo de su og:video (lo que usa Discord para el embed)
+const EMBED_HOSTS = /(^|\.)(youtube\.com|youtu\.be|streamable\.com)$/;
+export async function resolveVideo(url) {
+  let u; try { u = new URL(url); } catch { return null; }
+  if (EMBED_HOSTS.test(u.hostname) || /\.(mp4|webm|mov)$/i.test(u.pathname)) return null; // ya se reproduce tal cual
+  try {
+    const res = await fetch(url, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)' }, redirect: 'follow', signal: AbortSignal.timeout(6000) });
+    if (!res.ok || !(res.headers.get('content-type') || '').includes('html')) return null;
+    const html = (await res.text()).slice(0, 200000);
+    const m = html.match(/<meta[^>]+property=["']og:video(?::secure_url|:url)?["'][^>]+content=["']([^"']+)["']/i)
+      || html.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:video(?::secure_url|:url)?["']/i);
+    const src = m?.[1]?.replace(/&amp;/g, '&');
+    return src && /^https:\/\/[^\s<>"'`]+$/.test(src) && src.length <= 400 ? src : null;
+  } catch { return null; }
+}
+
 export async function getPlays() {
   return (await store().get('plays', { type: 'json' })) || [];
 }
@@ -71,6 +87,11 @@ export async function getReplay(id) {
 // lista con los datos de cada play (los que fallen quedan con error)
 export async function resolvedPlays() {
   const list = await getPlays();
+  let changed = false;
+  for (const p of list) {
+    if (p.video && p.videoSrc === undefined) { p.videoSrc = await resolveVideo(p.video); changed = true; }
+  }
+  if (changed) await savePlays(list);
   return Promise.all(list.map(async p => {
     try { return { ...p, score: await getScore(p.id) }; }
     catch { return { ...p, score: null, error: 'osu! no respondió' }; }

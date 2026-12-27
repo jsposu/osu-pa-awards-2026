@@ -1,6 +1,6 @@
 import { json, getSession, isAdmin, tally, cleanClip } from '../lib/core.mjs';
 import { getConfig, setConfig, allBallots, deleteBallot } from '../lib/store.mjs';
-import { parseScoreLink, cleanLabel, savePlays, resolvedPlays, getScore, MAX_PLAYS } from '../lib/plays.mjs';
+import { parseScoreLink, cleanLabel, savePlays, resolvedPlays, getScore, resolveVideo, MAX_PLAYS } from '../lib/plays.mjs';
 
 export default async req => {
   const s = getSession(req);
@@ -34,7 +34,7 @@ export default async req => {
           const sc = await getScore(id);
           if (!sc) { errors.push(`${mod}: ese score no existe`); continue; }
         } catch { errors.push(`${mod}: osu! no respondió, intenta otra vez`); continue; }
-        list.push(video ? { mod, id, video } : { mod, id });
+        list.push(video ? { mod, id, video, videoSrc: await resolveVideo(video) } : { mod, id });
       }
       if (errors.length) return json({ error: errors.join(' · ') }, 400);
       await savePlays(list);

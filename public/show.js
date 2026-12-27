@@ -260,7 +260,7 @@ const R = {
     const sc = s.sc, mods = sc.mods.length ? sc.mods.map(esc).join('') : 'NM';
     return `<div class="slide">
     <div class="map-full on play-full" id="play-full" style="--cover:url('${mapCover(sc.map)}')">
-      ${s.play.video ? videoHtml(s.play.video) : '<canvas class="map-play"></canvas>'}
+      ${s.play.video ? videoHtml(s.play.video, s.play.videoSrc) : '<canvas class="map-play"></canvas>'}
       <div class="play-tag"><span class="mod-badge">${esc(s.play.mod)}</span>La play con más PP${s.play.mod.toUpperCase() === 'NM' ? ' sin mods' : ` con ${esc(s.play.mod)}`}</div>
       <div class="map-full-inner play-box">
         <div class="map-big">${esc(sc.title)}</div>
@@ -330,11 +330,11 @@ const loadPlayMap = p => cached(`osu:${p.id}:${p.score.mods}`, () =>
 const loadReplay = p => cached(`replay:${p.id}`, () =>
   DEMO || !p.score.hasReplay ? Promise.resolve(null) : fetch(`/api/replay?score=${p.id}`).then(r => (r.ok ? r.json() : null)));
 // video de la replay: YouTube/Streamable en iframe; mp4/webm u o!rdr con <video>; si no carga, botón
-function videoHtml(url) {
-  const emb = clipEmbed(url);
+function videoHtml(url, src) {
+  const emb = src ? null : clipEmbed(url);
   const link = `<a class="video-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">▶ Abrir video ↗</a>`;
   if (emb) return `<div class="play-video"><iframe src="${esc(emb)}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe></div>`;
-  return `<div class="play-video"><video src="${esc(url)}" autoplay playsinline controls onerror="this.outerHTML=this.dataset.fb" data-fb="${esc(link)}"></video></div>`;
+  return `<div class="play-video"><video src="${esc(src || url)}" autoplay playsinline controls onerror="this.outerHTML=this.dataset.fb" data-fb="${esc(link)}"></video></div>`;
 }
 const rateOf = mods => (mods.includes('DT') || mods.includes('NC') ? 1.5 : mods.includes('HT') || mods.includes('DC') ? 0.75 : 1);
 
