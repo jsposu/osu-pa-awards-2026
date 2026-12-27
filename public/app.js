@@ -1,4 +1,4 @@
-import { SECTIONS, PLAYERS, ALL_CATS, MAX_PICKS, POINTS, avatar } from './awards.js';
+import { SECTIONS, PLAYERS, ALL_CATS, MAX_PICKS, POINTS, avatar, parseMapLink, mapCard, mapUrl } from './awards.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -16,7 +16,16 @@ const state = {
 };
 
 // ---------- utilidades ----------
-const keyOf = p => (p.id ? `u${p.id}` : `n:${p.name.toLowerCase()}`);
+const keyOf = p => (p.map ? `m${p.map}` : p.id ? `u${p.id}` : `n:${p.name.toLowerCase()}`);
+// quita categorías que ya no existen y, en las de mapa, lo que no sea un mapa (votos viejos)
+function cleanPicks(picks) {
+  for (const k of Object.keys(picks)) {
+    if (!CAT[k] || !Array.isArray(picks[k])) { delete picks[k]; continue; }
+    if (CAT[k].kind === 'map') picks[k] = picks[k].filter(p => Number.isInteger(p.map));
+    if (!picks[k].length) delete picks[k];
+  }
+  return picks;
+}
 const pickJSON = () => JSON.stringify(Object.fromEntries(Object.entries(state.picks).filter(([, v]) => v.length).sort()));
 const isDirty = () => state.saved !== null && pickJSON() !== state.saved;
 const initials = n => esc(n.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase() || '?');
@@ -94,6 +103,22 @@ function catCard(cat) {
     <div class="cat-head"><b>${esc(cat.name)}</b><small>Saltada</small></div>
     <p>${esc(cat.desc)}</p>
     <button class="add" type="button" data-unskip="${cat.id}">Deshacer</button>
+  </article>`;
+  if (cat.kind === 'map') return `<article class="cat ${list.length ? 'done' : ''}" data-cat="${cat.id}">
+    <div class="cat-head"><b>${esc(cat.name)}</b><small>${list.length ? `✓ ${list.length}/${MAX_PICKS}` : `0/${MAX_PICKS}`}</small></div>
+    <p>${esc(cat.desc)}</p>
+    <div class="picks">${list.map((p, i) => `
+      <div class="pick map-pick" style="--cover:url('${mapCard(p.map)}')">
+        <span class="pos p${i + 1}" title="${POINTS[i]} pts">${i + 1}</span>
+        <a class="name" href="${mapUrl(p.map)}" target="_blank" rel="noopener noreferrer">${esc(p.name)}${p.mapper ? `<small>mapeado por ${esc(p.mapper)}</small>` : ''}</a>
+        ${i > 0 ? `<button type="button" data-up="${i}" aria-label="Subir ${esc(p.name)}" title="Subir">↑</button>` : ''}
+        <button type="button" data-rm="${i}" aria-label="Quitar ${esc(p.name)}" title="Quitar">×</button>
+      </div>`).join('')}
+    </div>
+    ${full ? '' : `<form class="map-add" data-mapadd="${cat.id}">
+      <input class="clip-in" type="text" inputmode="url" placeholder="${list.length ? 'Otro mapa (opcional): ' : ''}osu.ppy.sh/beatmapsets/…" aria-label="${esc(cat.name)}: link del mapa">
+      <button class="add" type="submit">${list.length ? '+ Agregar' : '+ Agregar mapa'}</button>
+    </form>`}
   </article>`;
   return `<article class="cat ${list.length ? 'done' : ''}" data-cat="${cat.id}">
     <div class="cat-head"><b>${esc(cat.name)}</b><small>${list.length ? `✓ ${list.length}/${MAX_PICKS}` : `0/${MAX_PICKS}`}</small></div>
@@ -263,6 +288,35 @@ $('#board').addEventListener('click', e => {
   saveDraft(); renderTabs(); renderBoard(); renderDock();
 });
 
+$('#board').addEventListener('submit', async e => {
+  const form = e.target.closest('[data-mapadd]');
+  if (!form) return;
+  e.preventDefault();
+  const catId = form.dataset.mapadd;
+  const inp = form.querySelector('input'), btn = form.querySelector('button');
+  const url = inp.value.trim();
+  if (!url) { inp.focus(); return; }
+  if (!parseMapLink(url)) { inp.classList.add('bad'); toast('Pega el link del mapa: osu.ppy.sh/beatmapsets/…'); return; }
+  if (!state.me) { toast('Entra con tu cuenta de osu! para agregar el mapa'); return; }
+  btn.disabled = true; btn.textContent = 'Buscando…';
+  try {
+    const res = await fetch('/api/map?url=' + encodeURIComponent(url), { headers: { accept: 'application/json' } });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || 'No se pudo agregar el mapa');
+    const list = state.picks[catId] || (state.picks[catId] = []);
+    if (list.some(p => p.map === d.map)) { toast('Ese mapa ya está en tu lista'); return; }
+    if (list.length >= MAX_PICKS) return;
+    list.push({ map: d.map, name: d.name, title: d.title, artist: d.artist, mapper: d.mapper });
+    state.skipped.delete(catId);
+    saveDraft(); renderTabs(); renderBoard(); renderDock();
+    toast(`Agregado: ${d.name}`);
+  } catch (err) {
+    toast(err.message);
+  } finally {
+    if (btn.isConnected) { btn.disabled = false; btn.textContent = (state.picks[catId] || []).length ? '+ Agregar' : '+ Agregar mapa'; }
+  }
+});
+
 // links de clip: se guardan al escribir, sin volver a pintar (para no perder el foco)
 $('#board').addEventListener('input', e => {
   const note = e.target.closest('[data-note]');
@@ -274,6 +328,7 @@ $('#board').addEventListener('input', e => {
     saveDraft(); renderDock();
     return;
   }
+  if (e.target.closest('[data-mapadd]')) { e.target.classList.remove('bad'); return; }
   const inp = e.target.closest('[data-clip]');
   if (!inp) return;
   const p = state.picks[inp.closest('[data-cat]').dataset.cat]?.[+inp.dataset.clip];
@@ -335,7 +390,7 @@ window.addEventListener('beforeunload', e => { if (isDirty()) { e.preventDefault
 async function init() {
   try { state.picks = JSON.parse(localStorage.getItem(DRAFT_KEY)) || {}; } catch { state.picks = {}; }
   // limpia categorías que ya no existen
-  for (const k of Object.keys(state.picks)) if (!CAT[k]) delete state.picks[k];
+  cleanPicks(state.picks);
   try { state.skipped = new Set((JSON.parse(localStorage.getItem(SKIP_KEY)) || []).filter(k => OPTIONAL.has(k))); } catch { state.skipped = new Set(); }
   render();
   try {
@@ -346,7 +401,7 @@ async function init() {
     if (state.me) {
       const v = await fetch('/api/vote').then(r => r.json());
       if (v.ballot) {
-        for (const k of Object.keys(v.ballot.picks)) if (!CAT[k]) delete v.ballot.picks[k];
+        cleanPicks(v.ballot.picks);
         const local = pickJSON();
         state.picks = Object.keys(state.picks).length && local !== '{}' ? state.picks : structuredClone(v.ballot.picks);
         const tmp = state.picks; state.picks = v.ballot.picks; state.saved = pickJSON(); state.picks = tmp;

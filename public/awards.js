@@ -73,7 +73,7 @@ export const SECTIONS = [
     groups: [
       { name: 'Community', cats: [
         c('Best Mentor', 'Quien más ayuda a otros a mejorar.'),
-        { ...c('Mejor Mapa Panameño', 'El mejor beatmap hecho por un mapper panameño. Elige al mapper y pega el link del mapa.'), clips: true, linkKind: 'map', linkLabel: 'Link del mapa (osu.ppy.sh/beatmapsets/…)' },
+        { ...c('Mejor Mapa Panameño', 'El mejor beatmap hecho por un mapper panameño. Pega el link del mapa.'), kind: 'map' },
       ]},
     ],
   },
@@ -99,3 +99,22 @@ export const PLAYERS = RAW.map(([id, name, pp, acc], i) => ({ id, name, pp, acc,
 export const ALL_CATS = SECTIONS.flatMap(s => s.groups.flatMap(g => g.cats.map(cat => ({ ...cat, section: s.id, sectionName: s.name, group: g.name }))));
 
 export const avatar = id => `https://a.ppy.sh/${id}`;
+
+// ---------- mapas ----------
+// Acepta osu.ppy.sh/beatmapsets/ID, /s/ID, /beatmaps/ID, /b/ID (con o sin https://)
+export function parseMapLink(v) {
+  if (typeof v !== 'string') return null;
+  let s = v.trim();
+  if (!s || s.length > 300) return null;
+  if (!/^https?:\/\//i.test(s)) s = 'https://' + s;
+  let u; try { u = new URL(s); } catch { return null; }
+  if (!/(^|\.)ppy\.sh$/.test(u.hostname)) return null;
+  let m;
+  if ((m = u.pathname.match(/^\/(?:beatmapsets|s)\/(\d{1,9})/))) return { set: +m[1] };
+  if ((m = u.pathname.match(/^\/(?:beatmaps|b)\/(\d{1,10})/))) return { beatmap: +m[1] };
+  return null;
+}
+export const mapCover = id => `https://assets.ppy.sh/beatmaps/${id}/covers/cover@2x.jpg`;
+export const mapCard = id => `https://assets.ppy.sh/beatmaps/${id}/covers/list@2x.jpg`;
+export const mapPreview = id => `https://b.ppy.sh/preview/${id}.mp3`;
+export const mapUrl = id => `https://osu.ppy.sh/beatmapsets/${id}`;

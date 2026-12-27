@@ -10,8 +10,8 @@ export function tally(ballots) {
       const m = maps[catId];
       if (!m) continue;
       list.forEach((p, i) => {
-        const key = p.id ? `u${p.id}` : `n:${p.name.toLowerCase()}`;
-        const row = m.get(key) || { id: p.id || null, name: p.name, points: 0, votes: 0, firsts: 0, rank: RANK.get(p.id) || null, clips: [], notes: [] };
+        const key = p.map ? `m${p.map}` : p.id ? `u${p.id}` : `n:${p.name.toLowerCase()}`;
+        const row = m.get(key) || { id: p.id || null, map: p.map || null, mapper: p.mapper || null, title: p.title || null, artist: p.artist || null, name: p.name, points: 0, votes: 0, firsts: 0, rank: RANK.get(p.id) || null, clips: [], notes: [] };
         row.points += POINTS[i] || 0;
         row.votes += 1;
         if (i === 0) row.firsts += 1;

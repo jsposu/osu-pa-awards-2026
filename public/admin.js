@@ -59,8 +59,8 @@ function render() {
             const r = results[c.id] || [];
             return `<div class="res"><h4>${esc(c.name)} <small>${r.reduce((n, x) => n + x.votes, 0)} votos</small></h4>
               ${r.length ? `<ol>${r.slice(0, 5).map((x, i) => `<li><span style="width:16px;color:var(--muted)">${i + 1}</span>
-                ${x.id ? `<img class="av" src="${avatar(x.id)}" alt="">` : '<span class="av initials">?</span>'}
-                <span class="n">${esc(x.name)}</span><span class="pts">${x.points} pts · ${x.firsts}×1º</span></li>
+                ${x.map ? `<img class="av" style="border-radius:6px;object-fit:cover" src="https://assets.ppy.sh/beatmaps/${+x.map}/covers/list.jpg" alt="">` : x.id ? `<img class="av" src="${avatar(x.id)}" alt="">` : '<span class="av initials">?</span>'}
+                <span class="n">${x.map ? `<a href="https://osu.ppy.sh/beatmapsets/${+x.map}" target="_blank" rel="noopener noreferrer" style="color:inherit">${esc(x.name)}</a>${x.mapper ? ` <small style="color:var(--muted)">· ${esc(x.mapper)}</small>` : ''}` : esc(x.name)}</span><span class="pts">${x.points} pts · ${x.firsts}×1º</span></li>
                 ${(x.notes || []).slice(0, 5).map(n => `<li style="padding-left:24px;font-size:12px;color:var(--muted)">💬 ${esc(n)}</li>`).join('')}
                 ${(x.clips || []).map(cl => `<li style="padding-left:24px;font-size:12px"><a href="${esc(safeUrl(cl.url))}" target="_blank" rel="noopener noreferrer" style="color:var(--pink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">🔗 ${esc(cl.url)}</a>${cl.count > 1 ? ` <span class="pts">×${cl.count}</span>` : ''}</li>`).join('')}`).join('')}</ol>`
                 : '<div class="empty">Sin votos todavía</div>'}

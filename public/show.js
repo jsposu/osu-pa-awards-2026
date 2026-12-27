@@ -1,4 +1,4 @@
-import { SECTIONS, PLAYERS, ALL_CATS, avatar } from './awards.js';
+import { SECTIONS, PLAYERS, ALL_CATS, avatar, mapCover, mapCard, mapPreview, mapUrl } from './awards.js';
 import { tally } from './tally.js';
 
 const $ = s => document.querySelector(s);
@@ -7,6 +7,11 @@ const stage = $('#stage');
 const DEMO = new URLSearchParams(location.search).has('demo');
 
 // ---------- datos ----------
+const DEMO_MAPS = [
+  { map: 1, title: 'DISCO★PRINCE', artist: 'Kenji Ninuma', mapper: 'peppy' },
+  { map: 3, title: 'Ai no Uta', artist: 'Demo Artist', mapper: 'Demo Mapper' },
+  { map: 4, title: 'Mapa de prueba', artist: 'Otro Artista', mapper: 'Mapper PA' },
+];
 function demoBallots() {
   // votos de ejemplo: favorece a los jugadores con mejor rank
   let seed = 7;
@@ -16,6 +21,10 @@ function demoBallots() {
   return Array.from({ length: 38 }, (_, v) => ({
     voter: { id: v, username: `demo${v}` },
     picks: Object.fromEntries(ALL_CATS.filter(() => rnd() > .25).map(c => {
+      if (c.kind === 'map') {
+        const maps = [...DEMO_MAPS].sort(() => rnd() - .5).slice(0, 1 + Math.floor(rnd() * 3));
+        return [c.id, maps.map(m => ({ ...m, name: `${m.artist} - ${m.title}` }))];
+      }
       const set = new Map();
       while (set.size < 3) { const p = pick(); set.set(p.id, { id: p.id, name: p.name, ...(c.notes && rnd() > .5 ? { note: ['El 1000pp en vivo en el stream', 'Ganó la final del torneo en el TB', 'Pasó el mapa imposible a la primera'][Math.floor(rnd() * 3)] } : {}), ...(c.clips && !(c.notes && rnd() > .6) ? { clip: c.linkKind === 'map' ? 'https://osu.ppy.sh/beatmapsets/1' : 'https://osu.ppy.sh/rankings/osu/performance?country=PA' } : {}) }); }
       return [c.id, [...set.values()]];
@@ -32,7 +41,9 @@ async function loadData() {
 }
 
 // ---------- utilidades visuales ----------
-const face = (p, cls = 'av') => p.id
+const face = (p, cls = 'av') => p.map
+  ? `<img class="${cls} map-thumb" src="${mapCard(p.map)}" alt="" draggable="false">`
+  : p.id
   ? `<img class="${cls}" src="${avatar(p.id)}" alt="" draggable="false">`
   : `<span class="${cls} initials">${esc(p.name.replace(/[^\p{L}\p{N}]/gu, '').slice(0, 2).toUpperCase() || '?')}</span>`;
 const flag = '<span class="flag"><i></i><i></i><i></i><i></i></span>';
@@ -54,15 +65,7 @@ function clipEmbed(url) {
   return null;
 }
 
-// Portada del mapa a partir de un link de osu.ppy.sh/beatmapsets/ID
-function mapCover(url) {
-  let u; try { u = new URL(url); } catch { return null; }
-  if (!/(^|\.)ppy\.sh$/.test(u.hostname)) return null;
-  const m = u.pathname.match(/^\/(?:beatmapsets|s)\/(\d+)/);
-  return m ? `https://assets.ppy.sh/beatmaps/${m[1]}/covers/cover@2x.jpg` : null;
-}
-
-const keyOf = p => (p.id ? `u${p.id}` : `n:${p.name.toLowerCase()}`);
+const keyOf = p => (p.map ? `m${p.map}` : p.id ? `u${p.id}` : `n:${p.name.toLowerCase()}`);
 
 function spawnCircles() {
   const box = $('#circles');
@@ -144,14 +147,15 @@ function buildSlides({ ballots, results }) {
       const tie = top[1] && top[0].points === top[1].points && top[0].firsts === top[1].firsts && top[0].votes === top[1].votes;
       const clip = cat.clips ? top[0].clips?.[0]?.url : null;
       const notes = cat.notes ? (top[0].notes || []).slice(0, 3) : [];
-      slides.push({ kind: 'cat', label: cat.name, steps: top.length + (clip || notes.length ? 1 : 0), sec, cat, top, tie, clip, notes });
+      const isMap = cat.kind === 'map';
+      slides.push({ kind: 'cat', label: cat.name, steps: top.length + (clip || notes.length || isMap ? 1 : 0), sec, cat, top, tie, clip, notes, isMap });
     }
     slides.push({ kind: 'summary', label: `Resumen ${sec.name}`, steps: 0, sec, items: cats.map(c => ({ cat: c, w: results[c.id][0] })) });
   });
 
   // quién ganó más categorías
   const wins = new Map();
-  for (const c of catsWithVotes) {
+  for (const c of catsWithVotes.filter(c => c.kind !== 'map')) {
     const w = results[c.id][0];
     const k = keyOf(w);
     const row = wins.get(k) || { ...w, wins: 0, pts: 0, cats: [] };
@@ -201,18 +205,24 @@ const R = {
           <div class="spot p${i + 1} rise" data-place="${i + 1}" style="animation-delay:${.3 + i * .08}s">
             <div class="card">
               <div class="face front"><div class="q">?</div><small>${labels[i]} LUGAR</small></div>
-              <div class="face back">
+              ${s.isMap ? `<div class="face back map-back" style="--cover:url('${mapCover(p.map)}')">
+                <div class="judgement">${judge[i]}</div>
+                <div class="map-title">${esc(p.title || p.name)}</div>
+                ${p.artist ? `<div class="map-artist">${esc(p.artist)}</div>` : ''}
+                ${p.mapper ? `<div class="map-artist">mapeado por <b>${esc(p.mapper)}</b></div>` : ''}
+                <div class="pmeta"><b>${p.points}</b> pts · ${p.votes} votos</div>
+              </div>` : `<div class="face back">
                 <div class="judgement">${judge[i]}</div>
                 <div class="av-wrap">${face(p)}</div>
                 <div class="pname">${esc(p.name)}</div>
                 <div class="pmeta"><b>${p.points}</b> pts · ${p.votes} votos${p.rank ? ` · #${p.rank} PA` : ''}</div>
-              </div>
+              </div>`}
             </div>
             <div class="stand">${labels[i]}</div>
           </div>`; }).join('')}
       </div>
       <div class="drum" id="drum"></div>
-      ${s.clip || s.notes?.length ? `<div class="clip-box" id="clip-box"></div>` : ''}</div>`;
+      ${s.clip || s.notes?.length || s.isMap ? `<div class="clip-box" id="clip-box"></div>` : ''}</div>`;
   },
 
   summary: s => `<div class="slide ${s.items.length > 16 ? 'dense' : ''}">
@@ -270,12 +280,25 @@ function applyStep(s, step, animate) {
     if (box) {
       const on = step > n;
       box.classList.toggle('on', on);
+      if (on && !box.dataset.ready && s.isMap) {
+        const w = s.top[0];
+        box.classList.add('map-show');
+        box.style.setProperty('--cover', `url('${mapCover(w.map)}')`);
+        box.innerHTML = `<div class="clip-inner">
+          <div class="eyebrow">🗺️ ${esc(s.cat.name)}</div>
+          <div class="map-big">${esc(w.title || w.name)}</div>
+          ${w.artist ? `<div class="map-sub">${esc(w.artist)}</div>` : ''}
+          ${w.mapper ? `<div class="map-sub">mapeado por <b>${esc(w.mapper)}</b></div>` : ''}
+          <div class="chips"><span class="chip"><b>${w.points}</b> pts</span><span class="chip"><b>${w.votes}</b> votos</span></div>
+          <a href="${mapUrl(w.map)}" target="_blank" rel="noopener noreferrer">Abrir mapa ↗</a></div>`;
+        box.dataset.ready = '1';
+      }
       if (on && !box.dataset.ready) {
         const isMap = s.cat.linkKind === 'map';
         let media = '', link = '';
         if (s.clip) {
-          const emb = isMap ? null : clipEmbed(s.clip);
-          const cover = isMap ? mapCover(s.clip) : null;
+          const emb = clipEmbed(s.clip);
+          const cover = null;
           link = `<a href="${esc(s.clip)}" target="_blank" rel="noopener noreferrer">${isMap ? 'Abrir mapa' : 'Abrir clip'} ↗</a>`;
           media = emb ? `<div class="clip-frame"><iframe src="${esc(emb)}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe></div>`
             : cover ? `<div class="clip-frame map"><img src="${esc(cover)}" alt="" onerror="this.parentNode.outerHTML='<p class=clip-url>${esc(s.clip).replace(/'/g, '&#39;')}</p>'"></div>`
@@ -286,8 +309,10 @@ function applyStep(s, step, animate) {
         box.innerHTML = `<div class="clip-inner"><div class="clip-title">${title} ${esc(s.top[0].name)}</div>${media}${notes}${link}</div>`;
         box.dataset.ready = '1';
       }
-      if (!on) { box.innerHTML = ''; delete box.dataset.ready; }
+      if (!on) { box.innerHTML = ''; box.classList.remove('map-show'); delete box.dataset.ready; }
     }
+    // mapas: suena el preview del último mapa revelado
+    if (s.isMap) step > 0 ? playMusic(s.top[Math.max(0, n - Math.min(step, n))].map) : stopMusic();
     if (animate && step > 0 && step <= n) {
       const place = n - step + 1;
       if (place === 1) { sfx.win(); setTimeout(() => confetti(180), 650); }
@@ -310,6 +335,29 @@ function applyStep(s, step, animate) {
   }
 }
 
+// ---------- música (preview de osu!) ----------
+const music = new Audio();
+music.loop = true;
+let fade;
+function playMusic(id) {
+  if (!soundOn) return;
+  const src = mapPreview(id);
+  if (music.src === src && !music.paused) return;
+  clearInterval(fade);
+  music.src = src;
+  music.volume = 0;
+  music.play().catch(() => {});
+  fade = setInterval(() => { music.volume = Math.min(.55, music.volume + .05); if (music.volume >= .55) clearInterval(fade); }, 60);
+}
+function stopMusic() {
+  clearInterval(fade);
+  if (music.paused) return;
+  fade = setInterval(() => {
+    music.volume = Math.max(0, music.volume - .06);
+    if (music.volume <= 0) { clearInterval(fade); music.pause(); music.removeAttribute('src'); }
+  }, 40);
+}
+
 // ---------- navegación ----------
 let slides = [], cur = 0, step = 0;
 
@@ -317,6 +365,7 @@ function show(i, st, { animate = true, back = false } = {}) {
   cur = Math.max(0, Math.min(slides.length - 1, i));
   const s = slides[cur];
   step = Math.max(0, Math.min(s.steps, st));
+  if (!s.isMap) stopMusic();
   stage.innerHTML = R[s.kind](s);
   const el = stage.firstElementChild;
   if (back) el.classList.add('back');
@@ -392,7 +441,7 @@ function bindControls() {
 function toggleSound() {
   soundOn = !soundOn;
   localStorage.setItem('pa-show-sound', soundOn ? 'on' : 'off');
-  if (soundOn) sfx.hit();
+  if (soundOn) { sfx.hit(); applyStep(slides[cur], step, false); } else { clearInterval(fade); music.pause(); }
   updateHud();
 }
 
