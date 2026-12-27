@@ -15,7 +15,7 @@ const DEMO_MAPS = [
 ];
 const demoScore = (pp, mods, user, m, acc, combo, miss) => ({ id: 0, pp, mods, acc, combo, miss, rank: miss ? 'A' : 'S', user, map: m.map, title: m.title, artist: m.artist, mapper: m.mapper, version: m.version, stars: m.stars, hasReplay: false });
 const DEMO_PLAYS = [
-  { mod: 'NM', id: 1, score: demoScore(512.4, [], { id: 18962732, username: 'Sirny' }, { map: 39804, title: 'FREEDOM DiVE', artist: 'xi', mapper: 'Nakagawa-Kanon', version: 'FOUR DIMENSIONS', stars: 7.6 }, .9812, 2385, 1) },
+  { mod: 'NM', id: 1, video: 'https://youtu.be/dQw4w9WgXcQ', score: demoScore(512.4, [], { id: 18962732, username: 'Sirny' }, { map: 39804, title: 'FREEDOM DiVE', artist: 'xi', mapper: 'Nakagawa-Kanon', version: 'FOUR DIMENSIONS', stars: 7.6 }, .9812, 2385, 1) },
   { mod: 'DT', id: 2, score: demoScore(640.8, ['HD', 'DT'], { id: 16535905, username: 'Osakari' }, { map: 1, title: 'DISCO★PRINCE', artist: 'Kenji Ninuma', mapper: 'peppy', version: 'Normal', stars: 2.4 }, .9934, 314, 0) },
   { mod: 'HR', id: 3, score: demoScore(455.1, ['HR'], { id: 17545095, username: 'Neocraft' }, { map: 41823, title: 'The Big Black', artist: 'The Quick Brown Fox', mapper: 'Blue Dragon', version: "WHO'S AFRAID OF THE BIG BLACK", stars: 6.4 }, .9701, 1337, 3) },
 ];
@@ -260,7 +260,7 @@ const R = {
     const sc = s.sc, mods = sc.mods.length ? sc.mods.map(esc).join('') : 'NM';
     return `<div class="slide">
     <div class="map-full on play-full" id="play-full" style="--cover:url('${mapCover(sc.map)}')">
-      <canvas class="map-play"></canvas>
+      ${s.play.video ? videoHtml(s.play.video) : '<canvas class="map-play"></canvas>'}
       <div class="play-tag"><span class="mod-badge">${esc(s.play.mod)}</span>La play con más PP${s.play.mod.toUpperCase() === 'NM' ? ' sin mods' : ` con ${esc(s.play.mod)}`}</div>
       <div class="map-full-inner play-box">
         <div class="map-big">${esc(sc.title)}</div>
@@ -329,6 +329,13 @@ const loadPlayMap = p => cached(`osu:${p.id}:${p.score.mods}`, () =>
   fetch(DEMO ? `/api/osu?set=${p.score.map}` : `/api/osu?score=${p.id}`).then(r => (r.ok ? r.text() : null)).then(t => (t ? parseOsu(t, p.score.mods) : null)));
 const loadReplay = p => cached(`replay:${p.id}`, () =>
   DEMO || !p.score.hasReplay ? Promise.resolve(null) : fetch(`/api/replay?score=${p.id}`).then(r => (r.ok ? r.json() : null)));
+// video de la replay: YouTube/Streamable en iframe; mp4/webm u o!rdr con <video>; si no carga, botón
+function videoHtml(url) {
+  const emb = clipEmbed(url);
+  const link = `<a class="video-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">▶ Abrir video ↗</a>`;
+  if (emb) return `<div class="play-video"><iframe src="${esc(emb)}" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe></div>`;
+  return `<div class="play-video"><video src="${esc(url)}" autoplay playsinline controls onerror="this.outerHTML=this.dataset.fb" data-fb="${esc(link)}"></video></div>`;
+}
 const rateOf = mods => (mods.includes('DT') || mods.includes('NC') ? 1.5 : mods.includes('HT') || mods.includes('DC') ? 0.75 : 1);
 
 let play = null, playClock = 0, playRate = 1;
@@ -538,7 +545,7 @@ function show(i, st, { animate = true, back = false } = {}) {
   // precarga la play actual y la siguiente
   [s, slides[cur + 1]].forEach(x => { if (x?.kind === 'play') { loadPlayMap(x.play); loadReplay(x.play); } });
   stage.innerHTML = R[s.kind](s);
-  if (s.kind === 'play') startScorePlay($('#play-full'), s.play);
+  if (s.kind === 'play') s.play.video ? (stopMusic(), $('#play-full').classList.add('has-video')) : startScorePlay($('#play-full'), s.play);
   const el = stage.firstElementChild;
   if (back) el.classList.add('back');
   if (!animate) el.classList.add('instant');
@@ -593,7 +600,7 @@ function bindControls() {
     else if (e.key.toLowerCase() === 'g') toggleOverview();
     else if (e.key.toLowerCase() === 's') toggleSound();
   });
-  stage.addEventListener('click', e => { if (!e.target.closest('.clip-inner a, .clip-frame, .map-full-inner a')) next(); });
+  stage.addEventListener('click', e => { if (!e.target.closest('.clip-inner a, .clip-frame, .map-full-inner a, .play-video')) next(); });
   stage.addEventListener('contextmenu', e => { e.preventDefault(); prev(); });
   $('#b-next').onclick = next;
   $('#b-prev').onclick = prev;
@@ -613,7 +620,7 @@ function bindControls() {
 function toggleSound() {
   soundOn = !soundOn;
   localStorage.setItem('pa-show-sound', soundOn ? 'on' : 'off');
-  if (soundOn) { sfx.hit(); applyStep(slides[cur], step, false); if (slides[cur].kind === 'play') playMusic(slides[cur].sc.map, playRate); } else { clearInterval(fade); music.pause(); }
+  if (soundOn) { sfx.hit(); applyStep(slides[cur], step, false); if (slides[cur].kind === 'play' && !slides[cur].play.video) playMusic(slides[cur].sc.map, playRate); } else { clearInterval(fade); music.pause(); }
   updateHud();
 }
 

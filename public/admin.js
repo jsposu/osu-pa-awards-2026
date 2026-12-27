@@ -17,23 +17,24 @@ const DEFAULT_PLAYS = [
 
 function playsPanel() {
   const saved = data.plays || [];
-  if (!playRows) playRows = saved.length ? saved.map(p => ({ mod: p.mod, url: `https://osu.ppy.sh/scores/${p.id}` })) : DEFAULT_PLAYS.map(p => ({ ...p }));
+  if (!playRows) playRows = saved.length ? saved.map(p => ({ mod: p.mod, url: `https://osu.ppy.sh/scores/${p.id}`, video: p.video || '' })) : DEFAULT_PLAYS.map(p => ({ ...p, video: '' }));
   const info = new Map(saved.map(p => [p.id, p]));
   const idOf = u => +(String(u).match(/(\d{6,13})\/?$/) || [])[1] || null;
   return `<div class="panel" id="plays-panel">
     <h2>PP plays por mod</h2>
-    <p style="color:var(--muted);margin:-6px 0 12px;font-size:13px">Salen al final de la presentación con el PP, el mapa y la replay de la persona. Pega el link del score (osu.ppy.sh/scores/…). ${saved.length ? '' : '<b style="color:var(--gold)">Todavía no están guardadas: revisa y dale a Guardar.</b>'}</p>
+    <p style="color:var(--muted);margin:-6px 0 12px;font-size:13px">Salen al final de la presentación con el PP, el mapa y el video de la replay. Pega el link del score (osu.ppy.sh/scores/…) y, cuando lo tengas, el link del video (o!rdr, YouTube, Streamable…). Puedes cambiarlos cuando quieras. ${saved.length ? '' : '<b style="color:var(--gold)">Todavía no están guardadas: revisa y dale a Guardar.</b>'}</p>
     <div class="plays">${playRows.map((r, i) => {
       const p = info.get(idOf(r.url)), sc = p?.score;
       return `<div class="play-row" data-row="${i}">
         <input class="in mod" data-f="mod" value="${esc(r.mod)}" maxlength="16" placeholder="Mod" aria-label="Mod">
         <input class="in url" data-f="url" value="${esc(r.url)}" placeholder="https://osu.ppy.sh/scores/…" aria-label="Link del score">
         <button class="btn" type="button" data-rmplay="${i}" title="Quitar">×</button>
+        <input class="in video" data-f="video" value="${esc(r.video || '')}" placeholder="Link del video de la replay (o!rdr, YouTube, Streamable…) · opcional" aria-label="Link del video">
         ${sc ? `<div class="play-info">
           <img src="${avatar(sc.user.id)}" alt=""><b>${esc(sc.user.username)}</b>
           <span class="pp">${sc.pp != null ? Math.round(sc.pp) + 'pp' : '—'}</span>
           <span>${esc(sc.artist)} - ${esc(sc.title)} [${esc(sc.version)}]</span>
-          <span class="muted">${sc.mods.length ? '+' + sc.mods.map(esc).join('') : 'NM'} · ${sc.acc != null ? (sc.acc * 100).toFixed(2) + '%' : ''} · ${sc.combo ?? '?'}x · ${sc.miss} miss · ${sc.hasReplay ? '🎬 replay' : 'sin replay'}</span>
+          <span class="muted">${sc.mods.length ? '+' + sc.mods.map(esc).join('') : 'NM'} · ${sc.acc != null ? (sc.acc * 100).toFixed(2) + '%' : ''} · ${sc.combo ?? '?'}x · ${sc.miss} miss · ${r.video ? '🎬 con video' : 'sin video todavía'}</span>
         </div>` : p?.error ? `<div class="play-info muted">${esc(p.error)}</div>` : ''}
       </div>`;
     }).join('')}</div>
@@ -143,7 +144,7 @@ function render() {
     const rm = e.target.closest('[data-rmplay]');
     if (rm) { playRows.splice(+rm.dataset.rmplay, 1); render(); }
   });
-  $('#addplay').onclick = () => { if (playRows.length < 12) { playRows.push({ mod: '', url: '' }); render(); } };
+  $('#addplay').onclick = () => { if (playRows.length < 12) { playRows.push({ mod: '', url: '', video: '' }); render(); } };
   $('#saveplays').onclick = savePlays;
   $('#csv').onclick = downloadCSV;
   $('#json').onclick = () => download('votos-pa-awards-2026.json', JSON.stringify(data, null, 2), 'application/json');
