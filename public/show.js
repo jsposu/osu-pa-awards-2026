@@ -158,7 +158,9 @@ function buildSlides({ ballots, results, plays = [] }) {
       // Mejor Momento: comentarios y clip de cada uno del top 3
       const moments = cat.clips && cat.notes ? top.map((p, i) => ({ p, place: i + 1, notes: [...new Set((p.notes || []).map(n => n.trim()).filter(Boolean))], clip: p.clips?.[0]?.url || null })) : null;
       const hasMoments = moments?.some(m => m.notes.length || m.clip);
-      slides.push({ kind: 'cat', label: cat.name, steps: isMap ? top.length * 2 : top.length + (clip || notes.length || hasMoments ? 1 : 0), sec, cat, top, tie, clip, notes, isMap, moments: hasMoments ? moments : null });
+      // después del podio (y del clip/comentarios), un paso más con todos los votos de la categoría
+      const podSteps = isMap ? top.length * 2 : top.length + (clip || notes.length || hasMoments ? 1 : 0);
+      slides.push({ kind: 'cat', label: cat.name, steps: podSteps + 1, fullStep: podSteps + 1, all: results[cat.id], sec, cat, top, tie, clip, notes, isMap, moments: hasMoments ? moments : null });
     }
     slides.push({ kind: 'summary', label: `Resumen ${sec.name}`, steps: 0, sec, items: cats.map(c => ({ cat: c, w: results[c.id][0] })) });
   });
@@ -239,7 +241,8 @@ const R = {
       </div>
       <div class="drum" id="drum"></div>
       ${s.clip || s.notes?.length || s.moments ? `<div class="clip-box" id="clip-box"></div>` : ''}
-      ${s.isMap ? `<div class="map-full" id="map-full"></div>` : ''}</div>`;
+      ${s.isMap ? `<div class="map-full" id="map-full"></div>` : ''}
+      <div class="votes-box" id="votes-box"></div></div>`;
   },
 
   summary: s => `<div class="slide ${s.items.length > 16 ? 'dense' : ''}">
@@ -437,6 +440,7 @@ function applyMapStep(s, step, animate) {
     }
     el.classList.toggle('shown', on);
     if (!on) el.classList.remove('landed');
+    if (place !== flyTo) el.style.visibility = ''; // si se cortó un vuelo a medias, que la carta no se quede oculta
   });
 
   const drum = $('#drum');
@@ -490,7 +494,32 @@ function applyMapStep(s, step, animate) {
   introduced > 0 ? playMusic(s.top[n - introduced].map) : stopMusic();
 }
 
+function votesHtml(s) {
+  const all = s.all, N = all.length, max = Math.max(1, ...all.map(p => p.points));
+  const cols = N <= 10 ? 1 : N <= 24 ? 2 : 3, rows = Math.ceil(N / cols);
+  const total = all.reduce((a, p) => a + p.votes, 0);
+  return `<div class="votes-inner">
+    <div class="votes-head"><div class="eyebrow">Todos los votos</div><div class="votes-title">${esc(s.cat.name)}</div>
+      <div class="votes-sub">${N} ${N === 1 ? 'nominado' : 'nominados'} · ${total} ${total === 1 ? 'voto' : 'votos'} · 1ª opción = 3 pts, 2ª = 2, 3ª = 1</div></div>
+    <div class="votes-list c${cols}" style="--rows:${rows};--cols:${cols}">${all.map((p, i) => `
+      <div class="vrow ${i < 3 ? 'top p' + (i + 1) : ''}" style="animation-delay:${Math.min(i * .035, 1.4).toFixed(3)}s">
+        <span class="vpos">${i + 1}</span>${face(p, 'v-av')}
+        <span class="vname">${esc(p.title || p.name)}${p.mapper ? ` <small>· ${esc(p.mapper)}</small>` : ''}</span>
+        <span class="vbar"><i style="width:${(p.points / max * 100).toFixed(1)}%;animation-delay:${(Math.min(i * .035, 1.4) + .2).toFixed(3)}s"></i></span>
+        <span class="vpts">${p.points}<small>pts</small></span>
+        <span class="vvotes">${p.votes}<small>${p.votes === 1 ? 'voto' : 'votos'}</small></span>
+      </div>`).join('')}
+    </div></div>`;
+}
+
 function applyStep(s, step, animate) {
+  const raw = step;
+  if (s.kind === 'cat') {
+    const vb = $('#votes-box'), on = step >= s.fullStep;
+    if (on && !vb.classList.contains('on')) { vb.innerHTML = votesHtml(s); vb.classList.add('on'); if (animate) sfx.reveal(); }
+    if (!on) { vb.classList.remove('on'); vb.innerHTML = ''; }
+    step = Math.min(step, s.fullStep - 1);
+  }
   if (s.kind === 'cat' && s.isMap) return applyMapStep(s, step, animate);
   if (s.kind === 'cat') {
     const n = s.top.length;
@@ -504,7 +533,7 @@ function applyStep(s, step, animate) {
     else { drum.className = 'drum'; drum.textContent = ''; }
     const box = $('#clip-box');
     if (box) {
-      const on = step > n;
+      const on = step > n && raw < s.fullStep;
       box.classList.toggle('on', on);
       if (on && !box.dataset.ready && s.moments) { box.innerHTML = momentsHtml(s); box.dataset.ready = '1'; }
       if (on && !box.dataset.ready) {
