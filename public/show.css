@@ -123,8 +123,19 @@ button, a { font: inherit; color: inherit; }
 .map-artist { color: var(--muted); font-size: clamp(12px, 1.2vw, 17px); }
 .map-artist b { color: #fff; }
 .map-thumb { object-fit: cover; }
-.clip-box.map-show { background: linear-gradient(180deg, #070815aa, #070815f0 75%), var(--cover) center / cover, #070815; }
-.map-show .clip-inner { gap: 1.6vh; text-align: center; }
+/* mapa en pantalla completa; al pasar se encoge hasta su carta del podio */
+.map-full { position: fixed; inset: 0; z-index: 8; display: none; place-items: center; padding: max(9vh, 70px) 5vw 90px; transform-origin: 0 0; overflow: hidden; cursor: pointer;
+  background: linear-gradient(180deg, #07081588, #070815ee 80%), var(--cover) center / cover, #070815; }
+.map-full.on { display: grid; animation: mapIn .7s cubic-bezier(.2, .8, .2, 1); }
+.map-full.p1 { box-shadow: inset 0 0 0 4px var(--gold), inset 0 0 120px #ffcc4d55; }
+.map-full-inner { display: flex; flex-direction: column; align-items: center; gap: 1.6vh; text-align: center; }
+.map-full-inner a { padding: 10px 22px; border-radius: 999px; background: var(--pink); color: #1b0612; font-weight: 800; text-decoration: none; }
+.map-full.flying .map-full-inner { opacity: 0; transition: opacity .3s; }
+.map-place { font-size: clamp(14px, 1.6vw, 24px); font-weight: 800; letter-spacing: .22em; text-transform: uppercase; color: var(--pink); }
+.map-full.p1 .map-place { color: var(--gold); }
+@keyframes mapIn { from { opacity: 0; transform: scale(1.06); } to { opacity: 1; transform: none; } }
+.spot.landed .card { transition: none; animation: none !important; }
+.spot.landed .judgement { animation: none; opacity: 1; transform: none; }
 .map-big { font-size: clamp(36px, 6.4vw, 110px); font-weight: 900; line-height: 1; letter-spacing: -.02em; text-shadow: 0 6px 40px #000c; animation: rise .8s ease; }
 .map-sub { font-size: clamp(16px, 2vw, 30px); color: #ffffffcc; }
 .map-sub b { color: var(--gold); }

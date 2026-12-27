@@ -9,8 +9,8 @@ const DEMO = new URLSearchParams(location.search).has('demo');
 // ---------- datos ----------
 const DEMO_MAPS = [
   { map: 1, title: 'DISCO★PRINCE', artist: 'Kenji Ninuma', mapper: 'peppy' },
-  { map: 3, title: 'Ai no Uta', artist: 'Demo Artist', mapper: 'Demo Mapper' },
-  { map: 4, title: 'Mapa de prueba', artist: 'Otro Artista', mapper: 'Mapper PA' },
+  { map: 39804, title: 'FREEDOM DiVE', artist: 'xi', mapper: 'Nakagawa-Kanon' },
+  { map: 41823, title: 'The Big Black', artist: 'The Quick Brown Fox', mapper: 'Blue Dragon' },
 ];
 function demoBallots() {
   // votos de ejemplo: favorece a los jugadores con mejor rank
@@ -148,7 +148,7 @@ function buildSlides({ ballots, results }) {
       const clip = cat.clips ? top[0].clips?.[0]?.url : null;
       const notes = cat.notes ? (top[0].notes || []).slice(0, 3) : [];
       const isMap = cat.kind === 'map';
-      slides.push({ kind: 'cat', label: cat.name, steps: top.length + (clip || notes.length || isMap ? 1 : 0), sec, cat, top, tie, clip, notes, isMap });
+      slides.push({ kind: 'cat', label: cat.name, steps: isMap ? top.length * 2 : top.length + (clip || notes.length ? 1 : 0), sec, cat, top, tie, clip, notes, isMap });
     }
     slides.push({ kind: 'summary', label: `Resumen ${sec.name}`, steps: 0, sec, items: cats.map(c => ({ cat: c, w: results[c.id][0] })) });
   });
@@ -222,7 +222,8 @@ const R = {
           </div>`; }).join('')}
       </div>
       <div class="drum" id="drum"></div>
-      ${s.clip || s.notes?.length || s.isMap ? `<div class="clip-box" id="clip-box"></div>` : ''}</div>`;
+      ${s.clip || s.notes?.length ? `<div class="clip-box" id="clip-box"></div>` : ''}
+      ${s.isMap ? `<div class="map-full" id="map-full"></div>` : ''}</div>`;
   },
 
   summary: s => `<div class="slide ${s.items.length > 16 ? 'dense' : ''}">
@@ -265,7 +266,79 @@ const R = {
 };
 
 // ---------- aplicar paso (revelaciones) ----------
+const PLACE_LABEL = ['🏆 1er lugar', '2º lugar', '3er lugar'];
+let lastMapStep = 0;
+
+// Mapas: paso impar = el mapa en pantalla completa (con su canción); par = baja a su lugar del podio.
+function applyMapStep(s, step, animate) {
+  const n = s.top.length;
+  const introduced = Math.ceil(step / 2);       // mapas ya presentados
+  const placed = Math.floor(step / 2);           // mapas ya en el podio
+  const fullPlace = step % 2 ? n - introduced + 1 : 0;
+  const full = $('#map-full');
+  const flyTo = animate && step === lastMapStep + 1 && step % 2 === 0 ? n - placed + 1 : 0;
+  lastMapStep = step;
+
+  stage.querySelectorAll('.spot').forEach(el => {
+    const place = +el.dataset.place;
+    const on = place >= n - placed + 1;
+    if (on && !el.classList.contains('shown')) {
+      // sin voltear la carta: el mapa "aterriza" ya revelado
+      el.classList.add('landed');
+      if (place === flyTo) el.style.visibility = 'hidden';
+    }
+    el.classList.toggle('shown', on);
+    if (!on) el.classList.remove('landed');
+  });
+
+  const drum = $('#drum');
+  const waiting = step === 2 * (n - 1) && n > 0;
+  drum.className = waiting ? 'drum go' : 'drum';
+  drum.textContent = waiting ? (n === 1 ? 'Y el mapa ganador es…' : 'Y el mapa ganador es…') : (step === 2 * n && s.tie ? '¡Empate en primer lugar! Desempate por más 1ª opciones.' : '');
+
+  if (flyTo) {
+    // la pantalla completa se encoge hasta la carta del podio
+    const spot = stage.querySelector(`.spot[data-place="${flyTo}"]`);
+    const r = spot.querySelector('.card').getBoundingClientRect();
+    const vw = innerWidth, vh = innerHeight;
+    full.classList.add('flying');
+    const anim = full.animate([
+      { transform: 'none', borderRadius: '0px', opacity: 1 },
+      { transform: `translate(${r.left}px, ${r.top}px) scale(${r.width / vw}, ${r.height / vh})`, borderRadius: `${22 * vw / r.width}px / ${22 * vh / r.height}px`, opacity: 1 },
+    ], { duration: 900, easing: 'cubic-bezier(.6, 0, .2, 1)', fill: 'forwards' });
+    sfx.whoosh();
+    anim.onfinish = () => {
+      spot.style.visibility = '';
+      full.classList.remove('on', 'flying');
+      anim.cancel();
+      if (flyTo === 1) setTimeout(() => confetti(140), 100);
+      else sfx.hit();
+    };
+  } else if (fullPlace) {
+    const p = s.top[fullPlace - 1];
+    full.getAnimations().forEach(a => a.cancel());
+    full.classList.remove('flying');
+    full.className = `map-full on p${fullPlace}`;
+    full.style.setProperty('--cover', `url('${mapCover(p.map)}')`);
+    full.innerHTML = `<div class="map-full-inner">
+      <div class="map-place">${PLACE_LABEL[fullPlace - 1]} · ${esc(s.cat.name)}</div>
+      <div class="map-big">${esc(p.title || p.name)}</div>
+      ${p.artist ? `<div class="map-sub">${esc(p.artist)}</div>` : ''}
+      ${p.mapper ? `<div class="map-sub">mapeado por <b>${esc(p.mapper)}</b></div>` : ''}
+      <div class="chips"><span class="chip"><b>${p.points}</b> pts</span><span class="chip"><b>${p.votes}</b> votos</span></div>
+      <a href="${mapUrl(p.map)}" target="_blank" rel="noopener noreferrer">Abrir mapa ↗</a></div>`;
+    if (animate) fullPlace === 1 ? (sfx.win(), setTimeout(() => confetti(200), 500)) : sfx.reveal();
+  } else {
+    full.getAnimations().forEach(a => a.cancel());
+    full.className = 'map-full';
+  }
+
+  // música: la del último mapa presentado
+  introduced > 0 ? playMusic(s.top[n - introduced].map) : stopMusic();
+}
+
 function applyStep(s, step, animate) {
+  if (s.kind === 'cat' && s.isMap) return applyMapStep(s, step, animate);
   if (s.kind === 'cat') {
     const n = s.top.length;
     stage.querySelectorAll('.spot').forEach(el => {
@@ -280,19 +353,6 @@ function applyStep(s, step, animate) {
     if (box) {
       const on = step > n;
       box.classList.toggle('on', on);
-      if (on && !box.dataset.ready && s.isMap) {
-        const w = s.top[0];
-        box.classList.add('map-show');
-        box.style.setProperty('--cover', `url('${mapCover(w.map)}')`);
-        box.innerHTML = `<div class="clip-inner">
-          <div class="eyebrow">🗺️ ${esc(s.cat.name)}</div>
-          <div class="map-big">${esc(w.title || w.name)}</div>
-          ${w.artist ? `<div class="map-sub">${esc(w.artist)}</div>` : ''}
-          ${w.mapper ? `<div class="map-sub">mapeado por <b>${esc(w.mapper)}</b></div>` : ''}
-          <div class="chips"><span class="chip"><b>${w.points}</b> pts</span><span class="chip"><b>${w.votes}</b> votos</span></div>
-          <a href="${mapUrl(w.map)}" target="_blank" rel="noopener noreferrer">Abrir mapa ↗</a></div>`;
-        box.dataset.ready = '1';
-      }
       if (on && !box.dataset.ready) {
         const isMap = s.cat.linkKind === 'map';
         let media = '', link = '';
@@ -309,10 +369,8 @@ function applyStep(s, step, animate) {
         box.innerHTML = `<div class="clip-inner"><div class="clip-title">${title} ${esc(s.top[0].name)}</div>${media}${notes}${link}</div>`;
         box.dataset.ready = '1';
       }
-      if (!on) { box.innerHTML = ''; box.classList.remove('map-show'); delete box.dataset.ready; }
+      if (!on) { box.innerHTML = ''; delete box.dataset.ready; }
     }
-    // mapas: suena el preview del último mapa revelado
-    if (s.isMap) step > 0 ? playMusic(s.top[Math.max(0, n - Math.min(step, n))].map) : stopMusic();
     if (animate && step > 0 && step <= n) {
       const place = n - step + 1;
       if (place === 1) { sfx.win(); setTimeout(() => confetti(180), 650); }
@@ -366,6 +424,7 @@ function show(i, st, { animate = true, back = false } = {}) {
   const s = slides[cur];
   step = Math.max(0, Math.min(s.steps, st));
   if (!s.isMap) stopMusic();
+  lastMapStep = -1;
   stage.innerHTML = R[s.kind](s);
   const el = stage.firstElementChild;
   if (back) el.classList.add('back');
@@ -421,7 +480,7 @@ function bindControls() {
     else if (e.key.toLowerCase() === 'g') toggleOverview();
     else if (e.key.toLowerCase() === 's') toggleSound();
   });
-  stage.addEventListener('click', e => { if (!e.target.closest('.clip-inner a, .clip-frame')) next(); });
+  stage.addEventListener('click', e => { if (!e.target.closest('.clip-inner a, .clip-frame, .map-full-inner a')) next(); });
   stage.addEventListener('contextmenu', e => { e.preventDefault(); prev(); });
   $('#b-next').onclick = next;
   $('#b-prev').onclick = prev;
