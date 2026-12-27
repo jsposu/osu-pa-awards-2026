@@ -132,7 +132,7 @@ function catCard(cat) {
           <button type="button" data-rm="${i}" aria-label="Quitar ${esc(p.name)}" title="Quitar">×</button>
         </div>
         ${cat.clips ? `<input class="clip-in" type="url" inputmode="url" data-clip="${i}" value="${esc(p.clip || '')}" placeholder="${esc(cat.linkLabel || 'Link')} · opcional" aria-label="${esc(cat.linkLabel || 'Link')} de ${esc(p.name)}">` : ''}
-        ${cat.notes ? `<input class="clip-in" type="text" maxlength="200" data-note="${i}" value="${esc(p.note || '')}" placeholder="¿Cuál fue el momento? (si no hay clip) · opcional" aria-label="Comentario sobre el momento de ${esc(p.name)}">` : ''}
+        ${cat.notes ? `<input class="clip-in" type="text" maxlength="200" data-note="${i}" value="${esc(p.note || '')}" placeholder="${esc(cat.noteLabel || 'Comentario')} · opcional" aria-label="Comentario sobre ${esc(p.name)}">` : ''}
       </div>`).join('')}
     </div>
     ${full ? '' : `<div class="cat-actions">

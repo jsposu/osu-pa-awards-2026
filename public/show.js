@@ -305,7 +305,7 @@ function applyStep(s, step, animate) {
             : `<p class="clip-url">${esc(s.clip)}</p>`;
         }
         const notes = s.notes?.length ? `<div class="notes ${s.clip ? 'small' : ''}">${s.notes.map(n => `<blockquote>“${esc(n)}”</blockquote>`).join('')}</div>` : '';
-        const title = isMap ? '🗺️ El mapa de' : s.clip ? '🎬 El momento de' : '💬 El momento de';
+        const title = isMap ? '🗺️ El mapa de' : s.clip ? '🎬 El momento de' : (s.cat.noteTitle || '💬 Sobre');
         box.innerHTML = `<div class="clip-inner"><div class="clip-title">${title} ${esc(s.top[0].name)}</div>${media}${notes}${link}</div>`;
         box.dataset.ready = '1';
       }
