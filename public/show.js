@@ -194,7 +194,6 @@ const R = {
     const n = s.top.length;
     const order = n === 3 ? [1, 0, 2] : n === 2 ? [1, 0] : [0];
     const labels = ['1º', '2º', '3º'];
-    const judge = ['300', '100', '50'];
     return `<div class="slide">
       <div class="cat-top">
         <div class="eyebrow rise">${esc(s.sec.name)}${s.cat.group !== s.sec.name ? ` · ${esc(s.cat.group)}` : ''}</div>
@@ -207,16 +206,16 @@ const R = {
             <div class="card">
               <div class="face front"><div class="q">?</div><small>${labels[i]} LUGAR</small></div>
               ${s.isMap ? `<div class="face back map-back" style="--cover:url('${mapCover(p.map)}')">
-                <div class="judgement">${judge[i]}</div>
+                <div class="judgement"><b data-count="${p.points}">${p.points}</b><small>pts</small></div>
                 <div class="map-title">${esc(p.title || p.name)}</div>
                 ${p.artist ? `<div class="map-artist">${esc(p.artist)}</div>` : ''}
                 ${p.mapper ? `<div class="map-artist">mapeado por <b>${esc(p.mapper)}</b></div>` : ''}
-                <div class="pmeta"><b>${p.points}</b> pts · ${p.votes} votos</div>
+                <div class="pmeta">${p.votes} ${p.votes === 1 ? 'voto' : 'votos'} · ${p.firsts}× 1ª opción</div>
               </div>` : `<div class="face back">
-                <div class="judgement">${judge[i]}</div>
+                <div class="judgement"><b data-count="${p.points}">${p.points}</b><small>pts</small></div>
                 <div class="av-wrap">${face(p)}</div>
                 <div class="pname">${esc(p.name)}</div>
-                <div class="pmeta"><b>${p.points}</b> pts · ${p.votes} votos${p.rank ? ` · #${p.rank} PA` : ''}</div>
+                <div class="pmeta">${p.votes} ${p.votes === 1 ? 'voto' : 'votos'} · ${p.firsts}× 1ª opción${p.rank ? ` · #${p.rank} PA` : ''}</div>
               </div>`}
             </div>
             <div class="stand">${labels[i]}</div>
@@ -267,6 +266,21 @@ const R = {
 };
 
 // ---------- aplicar paso (revelaciones) ----------
+// los puntos de la carta suben de 0 al total
+function countUp(spot, delay = 550) {
+  const el = spot?.querySelector('[data-count]');
+  if (!el) return;
+  const to = +el.dataset.count, t0 = performance.now() + delay, dur = Math.min(1400, 500 + to * 25);
+  el.textContent = '0';
+  const tick = now => {
+    if (!el.isConnected) return;
+    const k = Math.min(1, Math.max(0, (now - t0) / dur));
+    el.textContent = Math.round(to * (1 - Math.pow(1 - k, 3)));
+    if (k < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
 const PLACE_LABEL = ['🏆 1er lugar', '2º lugar', '3er lugar'];
 const PREVIEW_MS = 10000;
 const beatmaps = new Map(); // set -> Promise<mapa leído | null>
@@ -336,6 +350,7 @@ function applyMapStep(s, step, animate) {
     sfx.whoosh();
     anim.onfinish = () => {
       spot.style.visibility = '';
+      countUp(spot, 0);
       full.classList.remove('on', 'flying', 'playing');
       anim.cancel();
       stopPlay();
@@ -404,6 +419,7 @@ function applyStep(s, step, animate) {
     }
     if (animate && step > 0 && step <= n) {
       const place = n - step + 1;
+      countUp(stage.querySelector(`.spot[data-place="${place}"]`));
       if (place === 1) { sfx.win(); setTimeout(() => confetti(180), 650); }
       else sfx.reveal();
     }
