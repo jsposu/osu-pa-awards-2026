@@ -51,9 +51,37 @@ export async function resolveMap(ref) {
   if (hit) return hit;
   const s = await api(`/beatmapsets/${set}`);
   if (!s) return null;
-  const meta = { map: s.id, title: s.title, artist: s.artist, creator: s.creator };
+  const meta = { map: s.id, title: s.title, artist: s.artist, creator: s.creator, diff: hardest(s) };
   await store.setJSON(`s/${set}`, meta);
   return meta;
 }
 
 export const mapName = m => `${m.artist} - ${m.title}`;
+
+// dificultad más difícil de osu!standard (si no hay, la más difícil de cualquier modo)
+function hardest(s) {
+  const all = (s.beatmaps || []).slice().sort((a, b) => b.difficulty_rating - a.difficulty_rating);
+  return (all.find(b => b.mode === 'osu') || all[0])?.id || null;
+}
+
+// .osu de la dificultad más difícil del set (para el gameplay en Auto de la presentación)
+export async function osuFile(set) {
+  const store = cache();
+  let meta = await store.get(`s/${set}`, { type: 'json' });
+  if (!meta?.diff) {
+    const s = await api(`/beatmapsets/${set}`);
+    if (!s) return null;
+    meta = { map: s.id, title: s.title, artist: s.artist, creator: s.creator, diff: hardest(s) };
+    await store.setJSON(`s/${set}`, meta);
+  }
+  if (!meta.diff) return null;
+  const key = `osu/${meta.diff}`;
+  const hit = await store.get(key);
+  if (hit) return hit;
+  const res = await fetch(`https://osu.ppy.sh/osu/${meta.diff}`);
+  if (!res.ok) return null;
+  const text = await res.text();
+  if (!text.startsWith('osu file format') || text.length > 3e6) return null;
+  await store.set(key, text);
+  return text;
+}

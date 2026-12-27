@@ -1,5 +1,6 @@
 import { SECTIONS, PLAYERS, ALL_CATS, avatar, mapCover, mapCard, mapPreview, mapUrl } from './awards.js';
 import { tally } from './tally.js';
+import { parseOsu, startAutoplay } from './autoplay.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -267,6 +268,32 @@ const R = {
 
 // ---------- aplicar paso (revelaciones) ----------
 const PLACE_LABEL = ['🏆 1er lugar', '2º lugar', '3er lugar'];
+const PREVIEW_MS = 10000;
+const beatmaps = new Map(); // set -> Promise<mapa leído | null>
+function loadBeatmap(set) {
+  if (!beatmaps.has(set)) beatmaps.set(set, fetch(`/api/osu?set=${set}`)
+    .then(r => (r.ok ? r.text() : null))
+    .then(t => (t ? parseOsu(t) : null))
+    .catch(() => null));
+  return beatmaps.get(set);
+}
+let play = null, playClock = 0;
+function stopPlay() { play?.stop(); play = null; }
+// tiempo del mapa: sigue a la canción si está sonando; si no, un reloj propio de 10 s en bucle
+function mapTime(set, bm) {
+  if (!music.paused && music.src.endsWith(`/${set}.mp3`) && music.currentTime > 0) return bm.previewTime + music.currentTime * 1000;
+  return bm.previewTime + ((performance.now() - playClock) % PREVIEW_MS);
+}
+function startPlay(full, set) {
+  stopPlay();
+  playClock = performance.now();
+  loadBeatmap(set).then(bm => {
+    const canvas = full.querySelector('canvas.map-play');
+    if (!bm || !canvas || full.dataset.set !== String(set)) return;
+    full.classList.add('playing');
+    play = startAutoplay(canvas, bm, () => mapTime(set, bm));
+  });
+}
 let lastMapStep = 0;
 
 // Mapas: paso impar = el mapa en pantalla completa (con su canción); par = baja a su lugar del podio.
@@ -309,8 +336,9 @@ function applyMapStep(s, step, animate) {
     sfx.whoosh();
     anim.onfinish = () => {
       spot.style.visibility = '';
-      full.classList.remove('on', 'flying');
+      full.classList.remove('on', 'flying', 'playing');
       anim.cancel();
+      stopPlay();
       if (flyTo === 1) setTimeout(() => confetti(140), 100);
       else sfx.hit();
     };
@@ -320,17 +348,20 @@ function applyMapStep(s, step, animate) {
     full.classList.remove('flying');
     full.className = `map-full on p${fullPlace}`;
     full.style.setProperty('--cover', `url('${mapCover(p.map)}')`);
-    full.innerHTML = `<div class="map-full-inner">
+    full.dataset.set = p.map;
+    full.innerHTML = `<canvas class="map-play"></canvas><div class="map-full-inner">
       <div class="map-place">${PLACE_LABEL[fullPlace - 1]} · ${esc(s.cat.name)}</div>
       <div class="map-big">${esc(p.title || p.name)}</div>
       ${p.artist ? `<div class="map-sub">${esc(p.artist)}</div>` : ''}
       ${p.mapper ? `<div class="map-sub">mapeado por <b>${esc(p.mapper)}</b></div>` : ''}
       <div class="chips"><span class="chip"><b>${p.points}</b> pts</span><span class="chip"><b>${p.votes}</b> votos</span></div>
       <a href="${mapUrl(p.map)}" target="_blank" rel="noopener noreferrer">Abrir mapa ↗</a></div>`;
+    startPlay(full, p.map);
     if (animate) fullPlace === 1 ? (sfx.win(), setTimeout(() => confetti(200), 500)) : sfx.reveal();
   } else {
     full.getAnimations().forEach(a => a.cancel());
     full.className = 'map-full';
+    stopPlay();
   }
 
   // música: la del último mapa presentado
@@ -425,6 +456,8 @@ function show(i, st, { animate = true, back = false } = {}) {
   step = Math.max(0, Math.min(s.steps, st));
   if (!s.isMap) stopMusic();
   lastMapStep = -1;
+  stopPlay();
+  if (s.isMap) s.top.forEach(p => loadBeatmap(p.map));
   stage.innerHTML = R[s.kind](s);
   const el = stage.firstElementChild;
   if (back) el.classList.add('back');

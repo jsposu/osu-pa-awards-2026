@@ -131,6 +131,15 @@ button, a { font: inherit; color: inherit; }
 .map-full-inner { display: flex; flex-direction: column; align-items: center; gap: 1.6vh; text-align: center; }
 .map-full-inner a { padding: 10px 22px; border-radius: 999px; background: var(--pink); color: #1b0612; font-weight: 800; text-decoration: none; }
 .map-full.flying .map-full-inner { opacity: 0; transition: opacity .3s; }
+/* gameplay en Auto: el canvas ocupa la pantalla y los datos del mapa bajan a una franja */
+.map-play { position: absolute; inset: max(7vh, 56px) 3vw 0; width: calc(100% - 6vw); height: calc(100% - max(7vh, 56px)); pointer-events: none; opacity: 0; transition: opacity .5s; }
+.map-full.playing { background: linear-gradient(180deg, #070815bb, #070815cc), var(--cover) center / cover, #070815; }
+.map-full.playing .map-play { opacity: 1; }
+.map-full.playing .map-full-inner { position: absolute; left: 3vw; bottom: 3vh; align-items: flex-start; text-align: left; gap: .6vh; max-width: min(46vw, 620px); padding: 14px 18px; border-radius: 16px; background: #070815b0; backdrop-filter: blur(6px); }
+.map-full.playing .map-big { font-size: clamp(22px, 3vw, 46px); }
+.map-full.playing .map-sub { font-size: clamp(13px, 1.2vw, 18px); }
+.map-full.playing .chips { display: none; }
+.map-full.playing .map-full-inner a { padding: 6px 14px; font-size: 13px; }
 .map-place { font-size: clamp(14px, 1.6vw, 24px); font-weight: 800; letter-spacing: .22em; text-transform: uppercase; color: var(--pink); }
 .map-full.p1 .map-place { color: var(--gold); }
 @keyframes mapIn { from { opacity: 0; transform: scale(1.06); } to { opacity: 1; transform: none; } }
