@@ -494,7 +494,28 @@ function applyMapStep(s, step, animate) {
   introduced > 0 ? playMusic(s.top[n - introduced].map) : stopMusic();
 }
 
+// categorías con comentario o clip: al final salen TODOS, de todos los nominados
+function votesNotesHtml(s) {
+  const all = s.all, N = all.length;
+  const total = all.reduce((a, p) => a + p.votes, 0);
+  const nNotes = all.reduce((a, p) => a + p.notes.length, 0), nClips = all.reduce((a, p) => a + p.clips.length, 0);
+  return `<div class="votes-inner">
+    <div class="votes-head"><div class="eyebrow">Todos los votos ${s.cat.clips ? 'y momentos' : 'y comentarios'}</div><div class="votes-title">${esc(s.cat.name)}</div>
+      <div class="votes-sub">${N} ${N === 1 ? 'nominado' : 'nominados'} · ${total} ${total === 1 ? 'voto' : 'votos'} · ${nNotes} ${nNotes === 1 ? 'comentario' : 'comentarios'}${s.cat.clips ? ` · ${nClips} ${nClips === 1 ? 'clip' : 'clips'}` : ''}${N > 6 ? ' · rueda del mouse para bajar' : ''}</div></div>
+    <div class="votes-notes"><div class="vn-cols">${all.map((p, i) => {
+      const notes = [...new Set(p.notes.map(n => n.trim()).filter(Boolean))];
+      return `<div class="vnote ${i < 3 ? 'top p' + (i + 1) : ''}" style="animation-delay:${Math.min(i * .05, 1.2).toFixed(2)}s">
+        <div class="vnote-head"><span class="vpos">${i + 1}</span>${face(p, 'v-av')}<b>${esc(p.name)}</b>
+          <span class="vpts">${p.points}<small>pts</small></span><span class="vvotes">${p.votes}<small>${p.votes === 1 ? 'voto' : 'votos'}</small></span></div>
+        ${notes.map(n => `<blockquote>“${esc(n)}”</blockquote>`).join('')}
+        ${p.clips.length ? `<div class="vclips">${p.clips.map((c, k) => `<a href="${esc(c.url)}" target="_blank" rel="noopener noreferrer">🎬 Clip${p.clips.length > 1 ? ' ' + (k + 1) : ''}${c.count > 1 ? ` ×${c.count}` : ''} ↗</a>`).join('')}</div>` : ''}
+        ${!notes.length && !p.clips.length ? '<p class="m-empty">Sin comentario ni clip</p>' : ''}
+      </div>`; }).join('')}
+    </div></div></div>`;
+}
+
 function votesHtml(s) {
+  if (s.cat.notes || s.cat.clips) return votesNotesHtml(s);
   const all = s.all, N = all.length, max = Math.max(1, ...all.map(p => p.points));
   const cols = N <= 10 ? 1 : N <= 24 ? 2 : 3, rows = Math.ceil(N / cols);
   const total = all.reduce((a, p) => a + p.votes, 0);
@@ -681,7 +702,7 @@ function bindControls() {
   });
   stage.addEventListener('click', e => {
     if (e.target.closest('#full-board')) return toggleFull(true);
-    if (!e.target.closest('.clip-inner a, .clip-frame, .map-full-inner a, .play-video')) next();
+    if (!e.target.closest('.clip-inner a, .clip-frame, .map-full-inner a, .play-video, .votes-notes a')) next();
   });
   $('#fullboard').addEventListener('click', e => { if (e.target.closest('#fb-close')) toggleFull(false); });
   stage.addEventListener('contextmenu', e => { e.preventDefault(); prev(); });

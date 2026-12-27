@@ -317,3 +317,16 @@ button, a { font: inherit; color: inherit; }
 .votes-list.c3 .vpts { min-width: 3.6ch; } .votes-list.c3 .vvotes { min-width: 4.6ch; }
 @keyframes grow { from { transform: scaleX(0); } }
 @media (max-width: 700px) { .votes-list { grid-auto-flow: row; grid-template-columns: 1fr; grid-template-rows: none; overflow-y: auto; } .vrow { min-height: 34px; } }
+/* todos los comentarios y clips */
+.votes-notes { flex: 1; min-height: 0; overflow-y: auto; padding: 0 6px 20px; scrollbar-width: thin; }
+.vn-cols { columns: 3 320px; column-gap: 1.2vw; }
+.vnote { break-inside: avoid; display: flex; flex-direction: column; gap: .8vh; margin-bottom: 1.2vw; padding: 1.2vh 1vw; border-radius: 14px; background: #ffffff0a; border: 1px solid #ffffff17; text-align: left; opacity: 0; animation: rise .5s forwards; }
+.vnote.p1 { border-color: #ffcc4d99; background: linear-gradient(180deg, #ffcc4d1f, #ffffff08); }
+.vnote.p2 { border-color: #d6dcea66; } .vnote.p3 { border-color: #e8965f66; }
+.vnote-head { display: flex; align-items: center; gap: .6vw; font-size: clamp(13px, 1.2vw, 19px); --rh: 40px; }
+.vnote-head b { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vnote.p1 .vpos, .vnote.p1 b { color: var(--gold); } .vnote.p2 .vpos { color: var(--silver); } .vnote.p3 .vpos { color: var(--bronze); }
+.vnote blockquote { margin: 0; padding: .8vh .8vw; border-radius: 10px; background: #ffffff0d; border-left: 3px solid var(--gold); font-size: clamp(12px, 1.05vw, 17px); line-height: 1.35; }
+.vnote:not(.top) blockquote { border-left-color: #ffffff40; }
+.vclips { display: flex; flex-wrap: wrap; gap: 6px; }
+.vclips a { padding: 4px 12px; border-radius: 999px; background: var(--pink); color: #1b0612; font-weight: 800; font-size: 12px; text-decoration: none; }
