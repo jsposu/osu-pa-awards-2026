@@ -92,7 +92,6 @@ export function Navbar({ onOpenSearch, onNavigate }) {
         >
           <Search size={15} />
           <span>Buscar</span>
-          <span className="kbd">⌘K</span>
         </button>
       </div>
       <motion.div className="nav-progress" style={{ scaleX }} />
