@@ -1020,6 +1020,8 @@ video {
   border: 1px solid rgba(255, 204, 77, 0.28);
   padding: 5px 11px;
   border-radius: 999px;
+  white-space: nowrap;
+  flex: none;
 }
 
 .bento-winner {
@@ -1030,7 +1032,7 @@ video {
 
 .bento-name {
   margin: 0;
-  font-size: clamp(24px, 3vw, 40px);
+  font-size: clamp(22px, 2.5vw, 36px);
   font-weight: 900;
   letter-spacing: -0.03em;
   line-height: 1.05;
@@ -1593,7 +1595,12 @@ video {
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid var(--line);
   overflow-x: auto;
+  scrollbar-width: none;
   max-width: 100%;
+}
+
+.mod-tabs::-webkit-scrollbar {
+  display: none;
 }
 
 .mod-tab {
@@ -1624,11 +1631,14 @@ video {
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
   gap: 24px;
-  align-items: stretch;
+  align-items: start;
 }
 
 .play-video-frame {
   position: relative;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   aspect-ratio: 16 / 9;
   border-radius: var(--radius-lg);
   overflow: hidden;
@@ -2230,6 +2240,15 @@ video {
   }
   .nav-links {
     justify-content: flex-start;
+    -webkit-mask-image: linear-gradient(90deg, #000 84%, transparent);
+    mask-image: linear-gradient(90deg, #000 84%, transparent);
+  }
+  .mod-tab {
+    padding: 8px 13px;
+    font-size: 13px;
+  }
+  .plays-toolbar {
+    gap: 10px;
   }
   .container {
     width: calc(100% - 28px);
